@@ -1,0 +1,5 @@
+<resources>
+    <style name="Theme.MovieDiary" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#151416</item>
+    </style>
+</resources>

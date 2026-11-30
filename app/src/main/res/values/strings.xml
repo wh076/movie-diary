@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">MovieDiary</string>
+    <string name="catalog">Каталог</string>
+    <string name="collection">Моя коллекция</string>
+    <string name="catalog_empty">В каталоге пока нет фильмов</string>
+    <string name="collection_empty">В коллекции пока нет сохранённых фильмов</string>
+</resources>

@@ -25,3 +25,24 @@ replay_pid*
 
 # Kotlin Gradle plugin data, see https://kotlinlang.org/docs/whatsnew20.html#new-directory-for-kotlin-data-in-gradle-projects
 .kotlin/
+
+# Android Studio and Gradle
+.idea/
+*.iml
+.gradle/
+build/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+!/gradle/wrapper/gradle-wrapper.jar
+
+# Local settings and secrets
+local.properties
+secrets.properties
+keystore.properties
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
