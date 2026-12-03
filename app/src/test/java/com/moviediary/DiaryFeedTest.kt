@@ -1,0 +1,67 @@
+package com.moviediary
+
+import com.moviediary.ui.diary.DiaryFeed
+import com.moviediary.ui.diary.DiarySnapshot
+import com.moviediary.ui.media.LoadState
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class DiaryFeedTest {
+    @Test fun retriesEmptyFlowAndReceivesLaterUpdatesWithoutReloading() = runTest {
+        val next = MutableStateFlow(snapshot())
+        val repo = object : TestDiaryRepository() {
+            var attempts = 0
+            override fun observeDiary(): Flow<DiarySnapshot> = if (++attempts == 1) emptyFlow() else next
+        }
+        val feed = DiaryFeed(repo, backgroundScope)
+        assertEquals(LoadState.Loading, feed.state.value)
+        runCurrent()
+        assertEquals(LoadState.Error, feed.state.value)
+        feed.reload()
+        runCurrent()
+        assertEquals(LoadState.Ready(snapshot()), feed.state.value)
+        next.value = snapshot(listOf(entry(title("planned"))))
+        runCurrent()
+        assertEquals(LoadState.Ready(next.value), feed.state.value)
+    }
+
+    @Test fun reloadCancelsOldObserverAndOnlyRefreshesOnExplicitRequest() = runTest {
+        val repo = object : TestDiaryRepository() {
+            var cancelled = 0
+            var refreshed = 0
+            override fun observeDiary() = flow {
+                try {
+                    emit(snapshot())
+                    awaitCancellation()
+                } finally {
+                    cancelled++
+                }
+            }
+
+            override suspend fun refreshDiary() {
+                refreshed++
+                error("Refresh failed")
+            }
+        }
+        val feed = DiaryFeed(repo, backgroundScope)
+        runCurrent()
+        feed.reload(refresh = true)
+        runCurrent()
+        assertEquals(1, repo.cancelled)
+        assertEquals(1, repo.refreshed)
+        assertEquals(LoadState.Error, feed.state.value)
+        feed.reload()
+        runCurrent()
+        assertEquals(1, repo.refreshed)
+        assertEquals(LoadState.Ready(snapshot()), feed.state.value)
+    }
+}

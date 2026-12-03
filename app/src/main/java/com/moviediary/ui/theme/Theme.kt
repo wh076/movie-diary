@@ -2,6 +2,7 @@ package com.moviediary.ui.theme
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
@@ -18,7 +19,23 @@ private val MovieDiaryColors = darkColorScheme(
     surfaceContainer = Color(0xFF231F21)
 )
 
+private val MovieDiaryLightColors = lightColorScheme(
+    primary = Color(0xFF735619),
+    onPrimary = Color.White,
+    secondaryContainer = Color(0xFFF3DFB3),
+    onSecondaryContainer = Color(0xFF402D0D),
+    background = Color(0xFFFFFBF5),
+    onBackground = Color(0xFF231C15),
+    surface = Color(0xFFFFFBF5),
+    onSurface = Color(0xFF231C15),
+    onSurfaceVariant = Color(0xFF51463C),
+    surfaceContainer = Color(0xFFF2EBE0)
+)
+
 @Composable
-fun MovieDiaryTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = MovieDiaryColors, content = content)
+fun MovieDiaryTheme(dark: Boolean = true, content: @Composable () -> Unit) {
+    MaterialTheme(
+        colorScheme = if (dark) MovieDiaryColors else MovieDiaryLightColors,
+        content = content
+    )
 }
