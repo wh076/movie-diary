@@ -11,16 +11,32 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.createSavedStateHandle
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.moviediary.di.MovieDiaryApplication
 import com.moviediary.navigation.MovieDiaryNavHost
 import com.moviediary.ui.profile.ProfileViewModel
 import com.moviediary.ui.profile.ThemeMode
 import com.moviediary.ui.theme.MovieDiaryTheme
 
 class MainActivity : ComponentActivity() {
-    private val profileViewModel: ProfileViewModel by viewModels()
+    private val profileViewModel: ProfileViewModel by viewModels {
+        val preferences = getSharedPreferences("appearance", MODE_PRIVATE)
+        viewModelFactory {
+            initializer {
+                val initial = ThemeMode.entries.firstOrNull { it.name == preferences.getString("theme", null) }
+                    ?: ThemeMode.DARK
+                ProfileViewModel(createSavedStateHandle(), initial) { mode ->
+                    preferences.edit().putString("theme", mode.name).apply()
+                }
+            }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val repository = (application as MovieDiaryApplication).container.repository
         setContent {
             val profileState by profileViewModel.uiState.collectAsStateWithLifecycle()
             val dark = when (profileState.themeMode) {
@@ -34,7 +50,7 @@ class MainActivity : ComponentActivity() {
                 enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
             }
             MovieDiaryTheme(dark = dark) {
-                MovieDiaryNavHost(profileState, profileViewModel::onThemeChange)
+                MovieDiaryNavHost(profileState, profileViewModel::onThemeChange, repository)
             }
         }
     }

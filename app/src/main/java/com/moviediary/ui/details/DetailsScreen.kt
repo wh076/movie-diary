@@ -15,41 +15,79 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.moviediary.R
+import com.moviediary.ui.diary.WatchConfirmation
+import com.moviediary.ui.media.CachedDataRefresh
 import com.moviediary.ui.media.LoadState
 import com.moviediary.ui.media.MediaLoadFeedback
 import com.moviediary.ui.media.MediaPoster
 import com.moviediary.ui.media.MediaType
+import java.util.UUID
 
 @Composable
 fun DetailsScreen(
     state: DetailsUiState,
     onRetry: () -> Unit,
     onRatingChange: (Int) -> Unit,
-    onStatusChange: (WatchStatus) -> Unit
+    onStatusChange: (WatchStatus) -> Unit,
+    onSeasonProgress: (Int, Int) -> Unit,
+    onConfirmWatch: (WatchConfirmation) -> Unit,
+    onRemove: () -> Unit,
+    onEpisodesRequested: (Int, Boolean) -> Unit,
+    onEpisodesClosed: () -> Unit
 ) {
+    var watchId by rememberSaveable { mutableStateOf<String?>(null) }
+    var confirmingRewatch by rememberSaveable { mutableStateOf(false) }
+    var seasonNumber by rememberSaveable { mutableStateOf<Int?>(null) }
+    var remove by rememberSaveable { mutableStateOf(false) }
     val result = state.details
     if (result !is LoadState.Ready) {
-        MediaLoadFeedback(result, R.string.details_unavailable, onRetry)
+        MediaLoadFeedback(result, R.string.details_unavailable, onRetry, failure = state.failure)
         return
     }
 
     val details = result.value
+    val enabled = state.canEdit && !state.saving && !state.refreshing
     val series = details.series.takeIf { details.summary.key.type == MediaType.TV }
+    LaunchedEffect(state.lastWatchId) {
+        if (state.lastWatchId != null && state.lastWatchId == watchId) watchId = null
+    }
+    watchId?.let { id ->
+        WatchDialog(id, confirmingRewatch, state, onConfirmWatch) { watchId = null }
+    }
+    seasonNumber?.let { number ->
+        val season = series?.seasonsProgress?.firstOrNull { it.seasonNumber == number }
+        if (season != null) {
+            SeasonDialog(season, state, onEpisodesRequested, onSeasonProgress) {
+                onEpisodesClosed()
+                seasonNumber = null
+            }
+        }
+    }
+    if (remove) {
+        RemoveDialog(onConfirm = {
+            remove = false
+            onRemove()
+        }, onDismiss = { remove = false })
+    }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        item { CachedDataRefresh(state.refreshing, state.failure, onRetry) }
         item {
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 MediaPoster(details.summary.posterUrl, Modifier.size(width = 180.dp, height = 270.dp))
@@ -59,20 +97,46 @@ fun DetailsScreen(
         item {
             PersonalDetails(
                 details = details,
-                enabled = state.canEdit && !state.saving,
+                enabled = enabled,
                 onRatingChange = onRatingChange,
                 onStatusChange = onStatusChange
             )
         }
+        if (details.canConfirmWatch) item {
+            OutlinedButton(onClick = {
+                confirmingRewatch = details.hasWatchHistory
+                watchId = UUID.randomUUID().toString()
+            }, enabled = enabled) {
+                Text(stringResource(if (details.hasWatchHistory) R.string.data_rewatch else R.string.data_watch))
+            }
+        }
+        if (details.status != null) item {
+            TextButton(onClick = { remove = true }, enabled = enabled) {
+                Text(stringResource(R.string.data_remove))
+            }
+        }
         when {
             state.saving -> item { Text(stringResource(R.string.details_saving)) }
             state.saveFailed -> item {
-                Text(stringResource(R.string.details_save_failed), color = MaterialTheme.colorScheme.error)
+                Text(
+                    stringResource(state.saveFailure?.label ?: R.string.details_save_failed),
+                    color = MaterialTheme.colorScheme.error
+                )
             }
             !state.canEdit -> item { Text(stringResource(R.string.details_edit_unavailable)) }
         }
         if (series != null) {
             item { SeriesProgress(series, state.progress) }
+            val seasons = series.seasonsProgress.orEmpty()
+            if (seasons.isNotEmpty()) item {
+                DetailsMenu(
+                    label = stringResource(R.string.data_edit_season),
+                    enabled = enabled,
+                    options = seasons,
+                    optionLabel = { seasonLabel(it.seasonNumber) },
+                    onSelect = { seasonNumber = it.seasonNumber }
+                )
+            }
             item {
                 Text(
                     stringResource(R.string.watched_episodes),

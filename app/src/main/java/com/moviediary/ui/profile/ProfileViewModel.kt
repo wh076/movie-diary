@@ -14,12 +14,17 @@ enum class ThemeMode(val label: Int) {
 
 data class ProfileUiState(val themeMode: ThemeMode = ThemeMode.DARK)
 
-class ProfileViewModel(private val savedState: SavedStateHandle) : ViewModel() {
-    private val mode = savedState.getStateFlow("theme_mode", ThemeMode.DARK.name)
+class ProfileViewModel(
+    private val savedState: SavedStateHandle,
+    initialMode: ThemeMode = ThemeMode.DARK,
+    private val persistMode: (ThemeMode) -> Unit = {}
+) : ViewModel() {
+    private val mode = savedState.getStateFlow("theme_mode", initialMode.name)
     val uiState = mode.map { ProfileUiState(ThemeMode.valueOf(it)) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, ProfileUiState(ThemeMode.valueOf(mode.value)))
 
     fun onThemeChange(value: ThemeMode) {
         savedState["theme_mode"] = value.name
+        persistMode(value)
     }
 }

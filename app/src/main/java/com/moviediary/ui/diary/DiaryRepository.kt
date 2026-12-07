@@ -1,5 +1,6 @@
 package com.moviediary.ui.diary
 
+import com.moviediary.data.model.Episode
 import com.moviediary.ui.catalog.CatalogSource
 import com.moviediary.ui.details.DetailsSource
 import com.moviediary.ui.details.PersonalDetailsActions
@@ -7,11 +8,13 @@ import com.moviediary.ui.details.WatchStatus
 import com.moviediary.ui.media.MediaKey
 import com.moviediary.ui.media.MediaSummary
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 
 interface DiaryRepository : CatalogSource, DetailsSource, PersonalDetailsActions {
     // Каждый подписчик получает текущий снимок и последующие обновления.
     fun observeDiary(): Flow<DiarySnapshot>
     suspend fun refreshDiary()
+    fun episodeUpdates(key: MediaKey, season: Int, forceRefresh: Boolean): Flow<List<Episode>> = emptyFlow()
 }
 
 // Снимок содержит только активные записи. Отсутствующий список сезонов означает,
@@ -40,6 +43,13 @@ data class DiaryEntry(val title: DiaryTitle, val status: WatchStatus, val rating
 data class DiarySeason(val number: Int, val episodeCount: Int?, val watchedCount: Int)
 
 enum class DatePrecision { DAY, MONTH, YEAR, UNKNOWN }
+
+data class WatchConfirmation(
+    val id: String,
+    val watchedAt: String?,
+    val precision: DatePrecision,
+    val isRewatch: Boolean
+)
 
 data class WatchEvent(
     val id: String,
