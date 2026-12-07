@@ -26,6 +26,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.moviediary.R
 import com.moviediary.ui.EmptyScreen
+import com.moviediary.ui.media.CachedDataRefresh
 import com.moviediary.ui.media.LoadState
 import com.moviediary.ui.media.MediaKey
 import com.moviediary.ui.media.MediaLoadFeedback
@@ -71,6 +72,11 @@ fun CatalogScreen(
             }
         }
 
+        if (state.results is LoadState.Ready) {
+            Column(Modifier.padding(horizontal = 16.dp)) {
+                CachedDataRefresh(state.refreshing, state.failure, onRetry)
+            }
+        }
         when (val results = state.results) {
             is LoadState.Ready -> if (results.value.isEmpty()) {
                 val message = when {
@@ -90,7 +96,7 @@ fun CatalogScreen(
                     }
                 }
             }
-            else -> MediaLoadFeedback(results, R.string.catalog_unavailable, onRetry)
+            else -> MediaLoadFeedback(results, R.string.catalog_unavailable, onRetry, failure = state.failure)
         }
     }
 }

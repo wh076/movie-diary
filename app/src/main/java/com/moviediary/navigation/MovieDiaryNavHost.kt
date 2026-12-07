@@ -78,7 +78,7 @@ private enum class Tab(val route: Any, val label: Int, val title: Int, val icon:
 fun MovieDiaryNavHost(
     profileState: ProfileUiState,
     onThemeChange: (ThemeMode) -> Unit,
-    repository: DiaryRepository? = null
+    repository: DiaryRepository
 ) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -187,7 +187,11 @@ fun MovieDiaryNavHost(
                         initializer { DetailsViewModel(MediaKey(route.id, type), repository) }
                     })
                     val state by model.uiState.collectAsStateWithLifecycle()
-                    DetailsScreen(state, model::retry, model::onRatingChange, model::onStatusChange)
+                    DetailsScreen(
+                        state, model::retry, model::onRatingChange, model::onStatusChange,
+                        model::onSeasonProgress, model::onConfirmWatch, model::onRemove,
+                        model::onEpisodesRequested, model::onEpisodesClosed
+                    )
                 }
             }
         }
