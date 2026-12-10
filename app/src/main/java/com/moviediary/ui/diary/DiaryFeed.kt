@@ -1,6 +1,8 @@
 package com.moviediary.ui.diary
 
 import com.moviediary.ui.media.LoadState
+import com.moviediary.ui.media.MediaFailure
+import com.moviediary.ui.media.mediaFailure
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -9,11 +11,17 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
+internal data class DiaryFeedState(
+    val content: LoadState<DiarySnapshot> = LoadState.Unavailable,
+    val refreshing: Boolean = false,
+    val failure: MediaFailure? = null
+)
+
 internal class DiaryFeed(
     private val repository: DiaryRepository?,
     private val scope: CoroutineScope
 ) {
-    private val mutableState = MutableStateFlow<LoadState<DiarySnapshot>>(LoadState.Unavailable)
+    private val mutableState = MutableStateFlow(DiaryFeedState())
     val state = mutableState.asStateFlow()
     private var job: Job? = null
 
@@ -23,23 +31,37 @@ internal class DiaryFeed(
 
     fun reload(refresh: Boolean = false) {
         val source = repository ?: return
+        if (state.value.refreshing || state.value.content == LoadState.Loading) return
+        val cached = state.value.content as? LoadState.Ready
         job?.cancel()
-        mutableState.value = LoadState.Loading
+        mutableState.value = DiaryFeedState(cached ?: LoadState.Loading, refreshing = refresh)
         job = scope.launch {
             try {
-                if (refresh) source.refreshDiary()
+                val refreshFailure = if (refresh) {
+                    try {
+                        source.refreshDiary()
+                        null
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (error: Exception) {
+                        error.mediaFailure()
+                    }
+                } else null
                 ensureActive()
                 source.observeDiary().collect {
                     ensureActive()
-                    mutableState.value = LoadState.Ready(it)
+                    mutableState.value = DiaryFeedState(LoadState.Ready(it), failure = refreshFailure)
                 }
                 ensureActive()
-                if (state.value == LoadState.Loading) mutableState.value = LoadState.Error
+                if (state.value.content == LoadState.Loading || state.value.refreshing) {
+                    mutableState.value = DiaryFeedState(cached ?: LoadState.Error, failure = MediaFailure.STORAGE)
+                }
             } catch (error: CancellationException) {
                 throw error
-            } catch (_: Exception) {
+            } catch (error: Exception) {
                 ensureActive()
-                mutableState.value = LoadState.Error
+                val content = state.value.content as? LoadState.Ready ?: LoadState.Error
+                mutableState.value = DiaryFeedState(content, failure = error.mediaFailure())
             }
         }
     }

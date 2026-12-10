@@ -12,6 +12,7 @@ import com.moviediary.ui.diary.card
 import com.moviediary.ui.diary.inProgress
 import com.moviediary.ui.diary.watchedEpisodes
 import com.moviediary.ui.media.LoadState
+import com.moviediary.ui.media.MediaFailure
 import com.moviediary.ui.media.MediaType
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.map
@@ -45,20 +46,25 @@ data class StatsContent(
     val emptyCollection: Boolean
 )
 
-data class StatsUiState(val content: LoadState<StatsContent> = LoadState.Unavailable)
+data class StatsUiState(
+    val content: LoadState<StatsContent> = LoadState.Unavailable,
+    val refreshing: Boolean = false,
+    val failure: MediaFailure? = null
+)
 
 class StatsViewModel(repository: DiaryRepository?) : ViewModel() {
     private val diary = DiaryFeed(repository, viewModelScope)
-    val uiState = diary.state.map { state ->
-        StatsUiState(when (state) {
+    val uiState = diary.state.map { feed ->
+        StatsUiState(when (val state = feed.content) {
             is LoadState.Ready -> LoadState.Ready(statsContent(state.value))
             LoadState.Loading -> LoadState.Loading
             LoadState.Error -> LoadState.Error
             LoadState.Unavailable -> LoadState.Unavailable
-        })
+        }, feed.refreshing, feed.failure)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, StatsUiState())
 
     fun retry() = diary.reload()
+    fun refresh() = diary.reload(refresh = true)
 }
 
 internal fun statsContent(snapshot: DiarySnapshot): StatsContent {

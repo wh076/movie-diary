@@ -9,6 +9,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -21,72 +23,86 @@ import com.moviediary.ui.diary.DiarySection
 import com.moviediary.ui.diary.MetricRow
 import com.moviediary.ui.diary.StatusLabel
 import com.moviediary.ui.diary.diaryCardSpacing
+import com.moviediary.ui.media.RefreshError
 import com.moviediary.ui.media.LoadState
 import com.moviediary.ui.media.MediaKey
 import com.moviediary.ui.media.MediaLoadFeedback
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun StatsScreen(state: StatsUiState, onRetry: () -> Unit, onMediaClick: (MediaKey) -> Unit) {
+fun StatsScreen(
+    state: StatsUiState,
+    onRefresh: () -> Unit,
+    onRetry: () -> Unit,
+    onMediaClick: (MediaKey) -> Unit
+) {
     val result = state.content
     if (result !is LoadState.Ready) {
-        MediaLoadFeedback(result, R.string.diary_unavailable, onRetry)
+        MediaLoadFeedback(result, R.string.diary_unavailable, onRetry, failure = state.failure)
         return
     }
     val stats = result.value
-    LazyColumn(
-        Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(diaryCardSpacing)
+    PullToRefreshBox(
+        isRefreshing = state.refreshing,
+        onRefresh = onRefresh,
+        modifier = Modifier.fillMaxSize()
     ) {
-        if (stats.emptyCollection) {
-            item { DiaryPanel { Text(stringResource(R.string.stats_empty)) } }
-        } else {
-            item {
-                DiarySection(stringResource(R.string.stats_watched)) {
-                    MetricRow(stringResource(R.string.watched_movies), stats.movies.toString())
-                    MetricRow(stringResource(R.string.completed_series), stats.completedSeries.toString())
-                    MetricRow(stringResource(R.string.stats_episodes), stats.episodes.toString())
-                    MetricRow(stringResource(R.string.stats_rewatches), stats.rewatches.toString())
-                }
-            }
-            item { WatchTimeSection(stats.time) }
-            item {
-                DiarySection(stringResource(R.string.stats_rating)) {
-                    val average = stats.averageRating
-                    if (average == null) {
-                        Text(stringResource(R.string.stats_no_ratings))
-                    } else {
-                        MetricRow(stringResource(R.string.stats_rating), stringResource(R.string.stats_average, average))
-                        MetricRow(stringResource(R.string.stats_rated_count), stats.ratedCount.toString())
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(diaryCardSpacing)
+        ) {
+            state.failure?.let { failure -> item { RefreshError(failure) } }
+            if (stats.emptyCollection) {
+                item { DiaryPanel { Text(stringResource(R.string.stats_empty)) } }
+            } else {
+                item {
+                    DiarySection(stringResource(R.string.stats_watched)) {
+                        MetricRow(stringResource(R.string.watched_movies), stats.movies.toString())
+                        MetricRow(stringResource(R.string.completed_series), stats.completedSeries.toString())
+                        MetricRow(stringResource(R.string.stats_episodes), stats.episodes.toString())
+                        MetricRow(stringResource(R.string.stats_rewatches), stats.rewatches.toString())
                     }
                 }
-            }
-            item {
-                DiarySection(stringResource(R.string.stats_statuses)) {
-                    WatchStatus.entries.forEach { status ->
-                        Row(Modifier.fillMaxWidth()) {
-                            StatusLabel(status, Modifier.weight(1f))
-                            Text((stats.statusCounts[status] ?: 0).toString())
+                item { WatchTimeSection(stats.time) }
+                item {
+                    DiarySection(stringResource(R.string.stats_rating)) {
+                        val average = stats.averageRating
+                        if (average == null) {
+                            Text(stringResource(R.string.stats_no_ratings))
+                        } else {
+                            MetricRow(stringResource(R.string.stats_rating), stringResource(R.string.stats_average, average))
+                            MetricRow(stringResource(R.string.stats_rated_count), stats.ratedCount.toString())
                         }
                     }
                 }
-            }
-            item { Text(stringResource(R.string.stats_top), style = MaterialTheme.typography.titleLarge) }
-            if (stats.topRated.isEmpty()) item { DiaryPanel { Text(stringResource(R.string.stats_no_ratings)) } }
-            items(stats.topRated) { row ->
-                val summary = row.entry.title.summary
-                DiaryMediaCard(summary, { onMediaClick(summary.key) }) {
-                    row.entry.rating?.let { Text(stringResource(R.string.rating_value, it)) }
+                item {
+                    DiarySection(stringResource(R.string.stats_statuses)) {
+                        WatchStatus.entries.forEach { status ->
+                            Row(Modifier.fillMaxWidth()) {
+                                StatusLabel(status, Modifier.weight(1f))
+                                Text((stats.statusCounts[status] ?: 0).toString())
+                            }
+                        }
+                    }
                 }
-            }
-            item { Text(stringResource(R.string.stats_years), style = MaterialTheme.typography.titleLarge) }
-            if (stats.years.isEmpty()) item { DiaryPanel { Text(stringResource(R.string.stats_no_years)) } }
-            items(stats.years, key = { it.year }) { year ->
-                DiaryPanel {
-                    Text(year.year.toString(), style = MaterialTheme.typography.titleMedium)
-                    MetricRow(stringResource(R.string.watched_movies), year.movies.toString())
-                    MetricRow(stringResource(R.string.completed_series), year.series.toString())
-                    MetricRow(stringResource(R.string.stats_total), year.total.toString())
+                item { Text(stringResource(R.string.stats_top), style = MaterialTheme.typography.titleLarge) }
+                if (stats.topRated.isEmpty()) item { DiaryPanel { Text(stringResource(R.string.stats_no_ratings)) } }
+                items(stats.topRated) { row ->
+                    val summary = row.entry.title.summary
+                    DiaryMediaCard(summary, { onMediaClick(summary.key) }) {
+                        row.entry.rating?.let { Text(stringResource(R.string.rating_value, it)) }
+                    }
+                }
+                item { Text(stringResource(R.string.stats_years), style = MaterialTheme.typography.titleLarge) }
+                if (stats.years.isEmpty()) item { DiaryPanel { Text(stringResource(R.string.stats_no_years)) } }
+                items(stats.years, key = { it.year }) { year ->
+                    DiaryPanel {
+                        Text(year.year.toString(), style = MaterialTheme.typography.titleMedium)
+                        MetricRow(stringResource(R.string.watched_movies), year.movies.toString())
+                        MetricRow(stringResource(R.string.completed_series), year.series.toString())
+                        MetricRow(stringResource(R.string.stats_total), year.total.toString())
+                    }
                 }
             }
         }

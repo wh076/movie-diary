@@ -7,10 +7,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -25,8 +27,8 @@ import com.moviediary.R
 import com.moviediary.ui.diary.DatePrecision
 import com.moviediary.ui.diary.WatchConfirmation
 import com.moviediary.ui.diary.isValidDate
-import com.moviediary.ui.media.CachedDataRefresh
 import com.moviediary.ui.media.LoadState
+import com.moviediary.ui.media.RefreshError
 
 @Composable
 internal fun WatchDialog(
@@ -65,6 +67,7 @@ internal fun WatchDialog(
     )
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SeasonDialog(
     season: SeasonProgress,
@@ -84,42 +87,56 @@ internal fun SeasonDialog(
         onDismissRequest = { if (!state.saving) onDismiss() },
         title = { Text(seasonLabel(season.seasonNumber)) },
         text = {
-            Column(
-                Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                if (available != null) {
-                    OutlinedTextField(
-                        value = count,
-                        onValueChange = { count = it.take(9) },
-                        enabled = !state.saving,
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        label = { Text(stringResource(R.string.data_season_count, available)) },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        isError = watched == null
-                    )
-                } else {
-                    Text(stringResource(R.string.watched_count_unknown_total, season.watchedCount))
-                }
-                SaveFeedback(state)
-                if (showEpisodes && state.episodeSeason == season.seasonNumber) {
-                    CachedDataRefresh(state.loadingEpisodes, state.episodeFailure) {
-                        onEpisodesRequested(season.seasonNumber, true)
+            val currentSeason = state.episodeSeason == season.seasonNumber
+            val content: @Composable () -> Unit = {
+                Column(
+                    Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (available != null) {
+                        OutlinedTextField(
+                            value = count,
+                            onValueChange = { count = it.take(9) },
+                            enabled = !state.saving,
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            label = { Text(stringResource(R.string.data_season_count, available)) },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            isError = watched == null
+                        )
+                    } else {
+                        Text(stringResource(R.string.watched_count_unknown_total, season.watchedCount))
                     }
-                    val episodes = (state.episodes as? LoadState.Ready)?.value
-                    if (episodes != null) {
-                        if (episodes.isEmpty()) Text(stringResource(R.string.no_data))
-                        episodes.forEach { episode ->
-                            val label = stringResource(R.string.data_episode, episode.number)
-                            Text(listOfNotNull(label, episode.title).joinToString(" · "))
+                    SaveFeedback(state)
+                    if (showEpisodes && currentSeason) {
+                        val episodes = (state.episodes as? LoadState.Ready)?.value
+                        state.episodeFailure?.let { RefreshError(it) }
+                        if (state.episodes == LoadState.Error) {
+                            TextButton(onClick = { onEpisodesRequested(season.seasonNumber, true) }) {
+                                Text(stringResource(R.string.retry))
+                            }
+                        }
+                        if (episodes != null) {
+                            if (episodes.isEmpty()) Text(stringResource(R.string.no_data))
+                            episodes.forEach { episode ->
+                                val label = stringResource(R.string.data_episode, episode.number)
+                                Text(listOfNotNull(label, episode.title).joinToString(" · "))
+                            }
+                        }
+                    } else if (!showEpisodes) {
+                        TextButton(onClick = { showEpisodes = true }) {
+                            Text(stringResource(R.string.data_show_episodes))
                         }
                     }
-                } else if (!showEpisodes) {
-                    TextButton(onClick = { showEpisodes = true }) {
-                        Text(stringResource(R.string.data_show_episodes))
-                    }
                 }
+            }
+            if (showEpisodes) {
+                PullToRefreshBox(
+                    isRefreshing = currentSeason && state.loadingEpisodes,
+                    onRefresh = { onEpisodesRequested(season.seasonNumber, true) }
+                ) { content() }
+            } else {
+                content()
             }
         },
         confirmButton = {

@@ -13,6 +13,7 @@ import com.moviediary.ui.diary.WatchEvent
 import com.moviediary.ui.diary.card
 import com.moviediary.ui.diary.watchedEpisodes
 import com.moviediary.ui.media.LoadState
+import com.moviediary.ui.media.MediaFailure
 import com.moviediary.ui.media.MediaType
 import java.text.DateFormatSymbols
 import java.util.Calendar
@@ -33,19 +34,23 @@ data class HomeContent(
     val planned: List<DiaryCard>
 )
 
-data class HomeUiState(val content: LoadState<HomeContent> = LoadState.Unavailable)
+data class HomeUiState(
+    val content: LoadState<HomeContent> = LoadState.Unavailable,
+    val refreshing: Boolean = false,
+    val failure: MediaFailure? = null
+)
 
 class HomeViewModel(repository: DiaryRepository?) : ViewModel() {
     private val diary = DiaryFeed(repository, viewModelScope)
     private val currentMonth = MutableStateFlow(Calendar.getInstance())
 
-    val uiState = combine(diary.state, currentMonth) { state, now ->
-        HomeUiState(when (state) {
-            is LoadState.Ready -> LoadState.Ready(homeContent(state.value, now))
+    val uiState = combine(diary.state, currentMonth) { feed, now ->
+        HomeUiState(when (val content = feed.content) {
+            is LoadState.Ready -> LoadState.Ready(homeContent(content.value, now))
             LoadState.Loading -> LoadState.Loading
             LoadState.Error -> LoadState.Error
             LoadState.Unavailable -> LoadState.Unavailable
-        })
+        }, feed.refreshing, feed.failure)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, HomeUiState())
 
     fun onResume() {

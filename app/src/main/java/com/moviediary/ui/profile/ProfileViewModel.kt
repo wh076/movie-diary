@@ -4,27 +4,57 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.moviediary.R
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
+import com.moviediary.ui.media.MediaFailure
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
 enum class ThemeMode(val label: Int) {
     DARK(R.string.theme_dark), LIGHT(R.string.theme_light), SYSTEM(R.string.theme_system)
 }
 
-data class ProfileUiState(val themeMode: ThemeMode = ThemeMode.DARK)
+data class ProfileUiState(
+    val themeMode: ThemeMode = ThemeMode.DARK,
+    val refreshing: Boolean = false,
+    val failure: MediaFailure? = null
+)
 
 class ProfileViewModel(
     private val savedState: SavedStateHandle,
     initialMode: ThemeMode = ThemeMode.DARK,
+    private val readMode: suspend () -> ThemeMode? = { null },
     private val persistMode: (ThemeMode) -> Unit = {}
 ) : ViewModel() {
-    private val mode = savedState.getStateFlow("theme_mode", initialMode.name)
-    val uiState = mode.map { ProfileUiState(ThemeMode.valueOf(it)) }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, ProfileUiState(ThemeMode.valueOf(mode.value)))
+    private val mutableState = MutableStateFlow(
+        ProfileUiState(savedState.get<String>("theme_mode")?.let(ThemeMode::valueOf) ?: initialMode)
+    )
+    val uiState = mutableState.asStateFlow()
 
     fun onThemeChange(value: ThemeMode) {
+        if (uiState.value.refreshing) return
         savedState["theme_mode"] = value.name
+        mutableState.update { it.copy(themeMode = value) }
         persistMode(value)
+    }
+
+    fun refresh() {
+        if (uiState.value.refreshing) return
+        mutableState.update { it.copy(refreshing = true, failure = null) }
+        viewModelScope.launch {
+            try {
+                readMode()?.let { value ->
+                    savedState["theme_mode"] = value.name
+                    mutableState.update { it.copy(themeMode = value) }
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                mutableState.update { it.copy(failure = MediaFailure.STORAGE) }
+            } finally {
+                mutableState.update { it.copy(refreshing = false) }
+            }
+        }
     }
 }

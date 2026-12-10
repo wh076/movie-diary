@@ -14,7 +14,9 @@ import com.moviediary.ui.details.SeasonProgress
 import com.moviediary.ui.details.SeriesDetails
 import com.moviediary.ui.details.WatchStatus
 import com.moviediary.ui.media.LoadState
+import com.moviediary.ui.media.MediaFailure
 import com.moviediary.ui.media.MediaKey
+import com.moviediary.ui.media.MediaLoadException
 import com.moviediary.ui.media.MediaSummary
 import com.moviediary.ui.media.MediaType
 import com.moviediary.ui.profile.ProfileViewModel
@@ -23,6 +25,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
@@ -184,5 +187,93 @@ class ScreenStateTest {
         assertTrue(model.uiState.value.saveFailed)
         assertFalse(model.uiState.value.saving)
         assertEquals(LoadState.Ready(updated), model.uiState.value.details)
+    }
+
+    @Test fun catalogRefreshKeepsQueryAndFilterWhenFilteredResultsAreEmptyAndNetworkFails() = runTest(dispatcher) {
+        val movie = title("movie").summary
+        val attempts = mutableListOf<Pair<String, Boolean>>()
+        val pendingRefresh = CompletableDeferred<Unit>()
+        val repo = object : TestDiaryRepository() {
+            override fun catalogUpdates(query: String, forceRefresh: Boolean) = flow {
+                attempts += query to forceRefresh
+                emit(listOf(movie))
+                if (forceRefresh) pendingRefresh.await()
+            }
+        }
+        val model = keep(CatalogViewModel(
+            SavedStateHandle(mapOf("query" to "Дом", "category" to CatalogCategory.SERIES.name)),
+            repo
+        ))
+        runCurrent()
+        val before = model.uiState.value
+        assertEquals(LoadState.Ready(emptyList<MediaSummary>()), before.results)
+
+        model.retry()
+        runCurrent()
+        model.retry()
+        runCurrent()
+        assertEquals(listOf("Дом" to false, "Дом" to true), attempts)
+        assertEquals(before.copy(refreshing = true), model.uiState.value)
+
+        pendingRefresh.completeExceptionally(MediaLoadException(MediaFailure.OFFLINE))
+        runCurrent()
+        assertEquals(before.copy(failure = MediaFailure.OFFLINE), model.uiState.value)
+        model.onCategoryChange(CatalogCategory.ALL)
+        assertEquals(LoadState.Ready(listOf(movie)), model.uiState.value.results)
+    }
+
+    @Test fun detailsRefreshKeepsCachedDetailsWhenNetworkFails() = runTest(dispatcher) {
+        val details = MediaDetails(title("movie").summary, personalRating = 7)
+        val attempts = mutableListOf<Boolean>()
+        val pendingRefresh = CompletableDeferred<Unit>()
+        val repo = object : TestDiaryRepository() {
+            override fun detailsUpdates(key: MediaKey, forceRefresh: Boolean) = flow {
+                assertEquals(details.summary.key, key)
+                attempts += forceRefresh
+                if (forceRefresh) pendingRefresh.await()
+                emit(details)
+            }
+        }
+        val model = keep(DetailsViewModel(details.summary.key, repo))
+        runCurrent()
+        val before = model.uiState.value
+        assertEquals(LoadState.Ready(details), before.details)
+
+        model.retry()
+        runCurrent()
+        model.retry()
+        runCurrent()
+        assertEquals(listOf(false, true), attempts)
+        assertEquals(before.copy(refreshing = true), model.uiState.value)
+
+        pendingRefresh.completeExceptionally(MediaLoadException(MediaFailure.OFFLINE))
+        runCurrent()
+        assertEquals(before.copy(failure = MediaFailure.OFFLINE), model.uiState.value)
+    }
+
+    @Test fun addToCollectionSavesFilmAndSeriesAsPlannedOnce() = runTest(dispatcher) {
+        for (type in MediaType.entries) {
+            val details = MediaDetails(title("new", type = type).summary)
+            val statuses = mutableListOf<WatchStatus>()
+            val repo = object : TestDiaryRepository() {
+                override suspend fun loadDetails(key: MediaKey) = details
+
+                override suspend fun setStatus(key: MediaKey, status: WatchStatus): MediaDetails {
+                    assertEquals(details.summary.key, key)
+                    statuses += status
+                    return details.copy(status = status)
+                }
+            }
+            val model = keep(DetailsViewModel(details.summary.key, repo))
+            runCurrent()
+            model.onAddToCollection()
+            model.onAddToCollection()
+            runCurrent()
+            model.onAddToCollection()
+            runCurrent()
+
+            assertEquals(listOf(WatchStatus.PLANNED), statuses)
+            assertEquals(LoadState.Ready(details.copy(status = WatchStatus.PLANNED)), model.uiState.value.details)
+        }
     }
 }
