@@ -28,6 +28,8 @@ import com.moviediary.ui.media.LoadState
 import com.moviediary.ui.media.MediaKey
 import com.moviediary.ui.media.MediaLoadFeedback
 
+// Экран статистики
+// Выводит рассчитанные ViewModel значения и отдельно показывает состояния загрузки и пустой коллекции.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StatsScreen(
@@ -42,6 +44,8 @@ fun StatsScreen(
         return
     }
     val stats = result.value
+    // Показатели дневника
+    // Жест повторно читает локальные данные, а карточки лучших оценок ведут к подробностям.
     PullToRefreshBox(
         isRefreshing = state.refreshing,
         onRefresh = onRefresh,
@@ -109,6 +113,8 @@ fun StatsScreen(
     }
 }
 
+// Время просмотра
+// Отображаем известные значения и сообщаем, когда длительность рассчитана лишь по части записей.
 @Composable
 private fun WatchTimeSection(time: WatchTime) {
     DiarySection(stringResource(R.string.stats_time)) {

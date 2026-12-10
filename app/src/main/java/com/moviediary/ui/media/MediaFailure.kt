@@ -2,6 +2,7 @@ package com.moviediary.ui.media
 
 import com.moviediary.R
 
+/** Причины ошибок слоя данных, связанные с текстами для пользователя. */
 enum class MediaFailure(val label: Int) {
     TOKEN_MISSING(R.string.data_token_missing),
     AUTH(R.string.data_auth),

@@ -42,6 +42,7 @@ import org.junit.runner.RunWith
 import java.util.UUID
 
 @RunWith(AndroidJUnit4::class)
+/** Проверяет Room на Android с изолированным файлом базы и управляемым сетевым источником. */
 class RoomDiaryRepositoryTest {
     private val context: Context get() = InstrumentationRegistry.getInstrumentation().targetContext
     private lateinit var database: DiaryDatabase
@@ -59,6 +60,7 @@ class RoomDiaryRepositoryTest {
         context.deleteDatabase(databaseName)
     }
 
+    // Повторное открытие базы, TTL и совместное обновление выдачи
     @Test fun restoresExactQueriesAndFullDetailsFromDiskAfterReopening() = runBlocking {
         val defaultCatalog = repository.loadCatalog("")
         val query = repository.loadCatalog("  Искомое  ")
@@ -120,6 +122,7 @@ class RoomDiaryRepositoryTest {
         assertEquals(1, remote.catalogRequests)
     }
 
+    // Личные записи, события просмотра и сохранность данных
     @Test fun statusAndRatingChangesUpdateSnapshotWithoutCreatingHistory() = runBlocking {
         repository.loadCatalog("")
         val updates = Channel<DiarySnapshot>(Channel.UNLIMITED)
@@ -196,6 +199,7 @@ class RoomDiaryRepositoryTest {
         assertEquals(7, latest.history.single().rating)
     }
 
+    // Очистка метаданных и независимый кэш эпизодов
     @Test fun retainsPersonalDataWhenProviderCacheIsPurged() = runBlocking {
         repository.loadDetails(movie)
         repository.setRating(movie, 8)
@@ -218,6 +222,7 @@ class RoomDiaryRepositoryTest {
         assertEquals(listOf(expected), emitted)
     }
 
+    // Вспомогательные данные и изоляция базы
     private fun event(id: String, repeat: Boolean = false) =
         WatchConfirmation(id, "2026-02", DatePrecision.MONTH, repeat)
 

@@ -41,6 +41,8 @@ import com.moviediary.ui.media.MediaKey
 import com.moviediary.ui.media.MediaLoadFeedback
 import com.moviediary.ui.media.MediaType
 
+// Экран коллекции
+// Значения фильтров приходят из ViewModel. Раскрытие блока дополнительных фильтров сохраняется в состоянии Compose.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CollectionScreen(
@@ -70,6 +72,8 @@ fun CollectionScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(diaryCardSpacing)
         ) {
+            // Поиск, фильтры и сортировка
+            // Выбор передаётся обработчикам, а годы и жанры приходят вместе с содержимым коллекции.
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
@@ -154,6 +158,8 @@ fun CollectionScreen(
                 }
             }
 
+            // Список и обратная связь
+            // Готовые строки остаются видимыми при ошибке повторного чтения.
             if (content != null) state.failure?.let { failure -> item { RefreshError(failure) } }
             when {
                 content == null -> item {
@@ -191,6 +197,8 @@ private fun sortLabel(sort: CollectionSort): String = stringResource(when (sort)
     CollectionSort.RATING -> R.string.sort_rating
 })
 
+// Общее меню фильтра
+// Вызывающий код задаёт варианты, подписи и действие для выбранного значения.
 @Composable
 private fun <T> FilterMenu(
     title: String,

@@ -16,6 +16,8 @@ import androidx.room.Transaction
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
+// Идентификаторы и сетевой кэш
+// Постоянный ключ переживает очистку метаданных, поскольку на него ссылаются личные записи.
 @Entity(tableName = "media_keys", indices = [Index(value = ["type", "tmdbId"], unique = true)])
 internal data class MediaIdentity(
     @PrimaryKey val id: String,
@@ -56,6 +58,8 @@ internal data class CatalogCache(@PrimaryKey val query: String, val idsJson: Str
 )
 internal data class SeasonCache(val mediaId: String, val number: Int, val episodesJson: String, val updatedAt: Long)
 
+// Пользовательские данные
+// Статус и оценка, прогресс по сезонам и события просмотра хранятся отдельно от сетевого кэша.
 @Entity(
     tableName = "collection",
     foreignKeys = [ForeignKey(entity = MediaIdentity::class, parentColumns = ["id"], childColumns = ["mediaId"])]
@@ -90,6 +94,7 @@ internal data class HistoryRecord(
     val createdAt: Long
 )
 
+/** Собирает содержимое связанных таблиц вокруг одного произведения для чтения через DAO. */
 internal data class DiaryRecord(
     @Embedded val identity: MediaIdentity,
     @Relation(parentColumn = "id", entityColumn = "mediaId") val metadata: MediaMetadata?,
@@ -98,8 +103,11 @@ internal data class DiaryRecord(
     @Relation(parentColumn = "id", entityColumn = "mediaId") val history: List<HistoryRecord>
 )
 
+// Запросы Room
+// DAO задаёт SQL и операции записи. Реализацию создаёт Room по аннотациям.
 @Dao
 internal interface DiaryDao {
+// Дневник наблюдает за записями коллекции и истории, включая удалённые из коллекции произведения с историей.
     @Transaction
     @Query("""
         SELECT * FROM media_keys WHERE id IN
@@ -124,6 +132,8 @@ internal interface DiaryDao {
     @Query("SELECT * FROM season_cache WHERE mediaId = :id AND number = :season")
     suspend fun season(id: String, season: Int): SeasonCache?
 
+    // Запись данных
+    // Upsert добавляет или обновляет строку по ключу, а история использует отдельный ID события.
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertIdentities(values: List<MediaIdentity>)
 
@@ -154,6 +164,8 @@ internal interface DiaryDao {
     @Query("DELETE FROM season_progress WHERE mediaId = :id")
     suspend fun removeProgress(id: String)
 
+    // Очистка сетевого кэша
+    // Запросы ограничены метаданными, поисковыми выдачами и эпизодами.
     @Query("DELETE FROM catalog_cache WHERE updatedAt <= :cutoff")
     suspend fun expireCatalog(cutoff: Long)
 
@@ -172,6 +184,8 @@ internal interface DiaryDao {
     suspend fun expireSeasons(cutoff: Long)
 }
 
+// Схема базы
+// Room открывает указанные таблицы и предоставляет доступ к DiaryDao.
 @Database(
     entities = [
         MediaIdentity::class, MediaMetadata::class, CatalogCache::class, SeasonCache::class,

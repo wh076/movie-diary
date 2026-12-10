@@ -23,6 +23,8 @@ import coil.request.CachePolicy
 import coil.request.ImageRequest
 import com.moviediary.R
 
+// Общий постер
+// Размер задаёт вызывающий экран через Modifier. Coil загружает изображение поверх заглушки без дискового кэша.
 @Composable
 fun MediaPoster(url: String?, modifier: Modifier = Modifier) {
     Box(
@@ -51,6 +53,8 @@ fun MediaPoster(url: String?, modifier: Modifier = Modifier) {
     }
 }
 
+// Общая обратная связь при загрузке
+// При ошибке показываем её причину и передаём повторную попытку обработчику экрана.
 @Composable
 fun MediaLoadFeedback(
     state: LoadState<*>,

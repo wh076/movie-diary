@@ -34,6 +34,8 @@ import com.moviediary.ui.media.MediaLoadFeedback
 import com.moviediary.ui.media.MediaPoster
 import com.moviediary.ui.media.MediaSummary
 
+// Экран каталога
+// Получает готовое состояние от ViewModel через граф и передаёт пользовательские действия в колбэки.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CatalogScreen(
@@ -43,6 +45,8 @@ fun CatalogScreen(
     onRetry: () -> Unit,
     onMediaClick: (MediaKey) -> Unit
 ) {
+    // Поиск и категории
+    // Поле и чипы читают значения UiState, поэтому восстановленные параметры сразу видны.
     Column(Modifier.fillMaxSize()) {
         OutlinedTextField(
             value = state.query,
@@ -74,6 +78,8 @@ fun CatalogScreen(
             }
         }
 
+        // Выдача и обратная связь
+        // Пустой успешный результат оставляем в прокручиваемом списке, чтобы работал жест обновления.
         when (val results = state.results) {
             is LoadState.Ready -> {
                 state.failure?.let {
@@ -123,6 +129,8 @@ private fun CatalogCategory.label(): Int = when (this) {
     CatalogCategory.SERIES -> R.string.category_series
 }
 
+// Карточка результата
+// По нажатию передаём ключ произведения через обработчик родительского экрана.
 @Composable
 private fun CatalogCard(item: MediaSummary, onClick: () -> Unit) {
     Card(

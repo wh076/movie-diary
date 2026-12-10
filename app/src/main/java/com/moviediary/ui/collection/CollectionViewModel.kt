@@ -43,6 +43,7 @@ data class CollectionContent(
     val emptyMessage: Int
 )
 
+/** Содержит действующие фильтры, результат обработки коллекции и состояние обновления. */
 data class CollectionUiState(
     val filters: CollectionFilters = CollectionFilters(),
     val content: LoadState<CollectionContent> = LoadState.Unavailable,
@@ -50,6 +51,7 @@ data class CollectionUiState(
     val failure: MediaFailure? = null
 )
 
+/** Соединяет сохранённые параметры списка с потоком локальных записей дневника. */
 class CollectionViewModel(
     private val savedState: SavedStateHandle,
     repository: DiaryRepository?
@@ -57,6 +59,7 @@ class CollectionViewModel(
     private val diary = DiaryFeed(repository, viewModelScope)
     private val filters = savedState.getStateFlow(FILTERS_KEY, Json.encodeToString(CollectionFilters()))
 
+    // Новый снимок Room или новые фильтры пересчитывают список и публикуют его в StateFlow.
     val uiState = combine(filters, diary.state) { encoded, feed ->
         val filters = decodeFilters(encoded)
         CollectionUiState(filters, when (val state = feed.content) {
@@ -71,6 +74,8 @@ class CollectionViewModel(
         CollectionUiState(filters = decodeFilters(filters.value))
     )
 
+    // Действия пользователя
+    // Записываем изменения фильтров в SavedStateHandle, откуда их получает combine.
     fun onQuery(value: String) = updateFilters { copy(query = value) }
     fun onStatus(value: WatchStatus?) = updateFilters { copy(status = value) }
     fun onType(value: MediaType?) = updateFilters { copy(type = value) }
@@ -82,6 +87,8 @@ class CollectionViewModel(
     fun retry() = diary.reload()
     fun refresh() = diary.reload(refresh = true)
 
+    // Сохранение параметров фильтрации
+    // Набор фильтров сохраняем как JSON-строку. Некорректное значение заменяем настройками по умолчанию.
     private fun updateFilters(change: CollectionFilters.() -> CollectionFilters) {
         savedState[FILTERS_KEY] = Json.encodeToString(decodeFilters(filters.value).change())
     }
@@ -97,6 +104,8 @@ class CollectionViewModel(
     }
 }
 
+// Подготовка содержимого списка
+// Из снимка получаем строки и доступные годы и жанры. После фильтров применяем поиск и сортировку.
 internal fun collectionContent(snapshot: DiarySnapshot, filters: CollectionFilters): CollectionContent {
     val entries = snapshot.collection
     val collator = Collator.getInstance(Locale.forLanguageTag("ru-RU"))

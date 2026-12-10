@@ -4,6 +4,7 @@ import java.util.Calendar
 import java.util.Date
 import java.util.GregorianCalendar
 
+// Проверяет соответствие даты заданной точности и учитывает реальное число дней в месяце.
 internal fun WatchConfirmation.isValidDate(): Boolean {
     if (precision == DatePrecision.UNKNOWN) return watchedAt == null
     val parts = watchedAt?.split('-') ?: return false

@@ -45,10 +45,13 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.util.Locale
 
+// Свежесть и срок хранения кэша
+// Истечение TTL разрешает обновление из сети, а срок хранения определяет момент очистки.
 internal const val CATALOG_TTL = 6 * 60 * 60 * 1000L
 internal const val DETAILS_TTL = 24 * 60 * 60 * 1000L
 private const val RETENTION = 150 * DETAILS_TTL
 
+/** Объединяет TMDB и Room за одним контрактом для ViewModel. Личные записи меняются в Room. */
 internal class RoomDiaryRepository(
     private val database: DiaryDatabase,
     private val remote: MediaRemote,
@@ -62,12 +65,16 @@ internal class RoomDiaryRepository(
     private val cleanupLock = Mutex()
     private var lastCleanup: Long? = null
 
+    // Однократное чтение через контракт
+    // Эти методы возвращают последнее доступное значение конечного потока.
     override suspend fun loadCatalog(query: String): List<MediaSummary> =
         catalogUpdates(query, false).lastAvailable()
 
     override suspend fun loadDetails(key: MediaKey): MediaDetails =
         detailsUpdates(key, false).lastAvailable()
 
+    // Выдача каталога и поиска
+    // Нормализованный запрос находит старую выдачу в Room. Поток сразу отдаёт её, даже если истёк TTL.
     override fun catalogUpdates(query: String, forceRefresh: Boolean): Flow<List<MediaSummary>> = flow {
         pruneCache()
         val trimmed = query.trim()
@@ -76,6 +83,7 @@ internal class RoomDiaryRepository(
         if (cached != null) emit(cached.items)
         if (!forceRefresh && cached?.updatedAt.isFresh(CATALOG_TTL)) return@flow
 
+        // После ожидания блокировки проверяем кэш ещё раз. Другой запрос мог уже его обновить.
         val updated = catalogLocks.forKey(cacheKey).withLock {
             val latest = readCatalog(cacheKey)
             if (latest != null && latest.updatedAt.isFresh(CATALOG_TTL) &&
@@ -98,6 +106,8 @@ internal class RoomDiaryRepository(
         if (updated.items != cached?.items) emit(updated.items)
     }.flowOn(Dispatchers.IO)
 
+    // Загрузка карточки по ключу
+    // Метаданных каталога или личных данных достаточно для первого показа. Полнота кэша проверяется отдельно.
     override fun detailsUpdates(key: MediaKey, forceRefresh: Boolean): Flow<MediaDetails> = flow {
         pruneCache()
         val cached = readDetails(key)
@@ -118,6 +128,7 @@ internal class RoomDiaryRepository(
                 return@withLock storage { latest?.details(fallbackTitle) }
                     ?: throw MediaLoadException(MediaFailure.NOT_FOUND)
             }
+            // Сетевой запрос выполняется до транзакции. После записи читаем карточку вместе с личными данными.
             val media = remote.details(key, id)
             transaction {
                 dao.insertIdentities(listOf(media.identity()))
@@ -128,6 +139,8 @@ internal class RoomDiaryRepository(
         if (updated != cachedDetails) emit(updated)
     }.flowOn(Dispatchers.IO)
 
+    // Эпизоды отдельного сезона
+    // Поток проверяет кэш по паре из ключа сериала и номера сезона и при необходимости обновляет его.
     override fun episodeUpdates(key: MediaKey, season: Int, forceRefresh: Boolean): Flow<List<Episode>> = flow {
         require(key.type == MediaType.TV && season >= 0)
         pruneCache()
@@ -149,6 +162,8 @@ internal class RoomDiaryRepository(
         if (updated != cachedEpisodes) emit(updated)
     }.flowOn(Dispatchers.IO)
 
+    // Наблюдение за дневником
+    // Room повторяет запрос после изменений таблиц, а репозиторий преобразует строки в снимок для экранов.
     override fun observeDiary(): Flow<DiarySnapshot> = flow {
         pruneCache()
         emitAll(dao.observeDiary().map { rows -> storage { rows.snapshot(fallbackTitle) } })
@@ -158,6 +173,8 @@ internal class RoomDiaryRepository(
         pruneCache()
     }
 
+    // Оценка, статус и прогресс
+    // Первая оценка создаёт личную запись со статусом «Не начато». Null снимает оценку.
     override suspend fun setRating(key: MediaKey, rating: Int?): MediaDetails = edit(key) { record ->
         checkOperation(rating == null || rating in 1..10)
         val entry = record.collection
@@ -170,6 +187,7 @@ internal class RoomDiaryRepository(
         writeCollection(key, record.collection, status.value, record.collection?.rating)
     }
 
+    // Сохраняем число просмотренных серий в пределах размера сезона. Первый ненулевой прогресс добавляет сериал.
     override suspend fun setSeasonProgress(key: MediaKey, season: Int, watched: Int): MediaDetails =
         edit(key) { record ->
             val available = record.seasons().firstOrNull { it.number == season }?.episodeCount
@@ -182,6 +200,8 @@ internal class RoomDiaryRepository(
             }
         }
 
+    // Подтверждение просмотра
+    // Проверяем дату и ID операции, чтобы повторное сохранение того же действия не дублировало историю.
     override suspend fun confirmWatch(key: MediaKey, confirmation: WatchConfirmation): MediaDetails =
         edit(key) { record ->
             checkOperation(confirmation.id.isNotBlank() && confirmation.isValidDate())
@@ -203,11 +223,14 @@ internal class RoomDiaryRepository(
             writeCollection(key, record.collection, WatchStatus.COMPLETED.value, rating)
         }
 
+    // Удаляем позицию коллекции и её прогресс. События просмотра остаются в истории.
     override suspend fun removeFromCollection(key: MediaKey): MediaDetails = edit(key) {
         dao.removeProgress(key.id)
         dao.removeCollection(key.id)
     }
 
+    // Транзакционная запись
+    // Возвращаем карточку из изменённых строк в той же транзакции. При исключении запись откатывается.
     private suspend fun edit(key: MediaKey, change: suspend (DiaryRecord) -> Unit): MediaDetails =
         transaction {
             change(requireRecord(key))
@@ -219,6 +242,8 @@ internal class RoomDiaryRepository(
         dao.saveCollection(CollectionRecord(key.id, status, rating, previous?.addedAt ?: time, time))
     }
 
+    // Чтение и восстановление кэша
+    // Для выдачи берём порядок из сохранённого списка ID. Если части записей нет, выдачу считаем неполной.
     private suspend fun readDetails(key: MediaKey): DiaryRecord? =
         storage { dao.getDetails(key.id)?.takeIf { it.identity.key() == key } }
 
@@ -242,6 +267,8 @@ internal class RoomDiaryRepository(
     private fun decodeEpisodes(row: SeasonCache): List<Episode> =
         Json.decodeFromString(row.episodesJson)
 
+    // Периодическая очистка
+    // Запускается при обращениях к Repository, а Mutex защищает проверку времени и операции очистки.
     private suspend fun pruneCache() = cleanupLock.withLock {
         val time = now()
         if (lastCleanup?.let { time - it in 0 until CATALOG_TTL } == true) return@withLock
@@ -260,6 +287,8 @@ internal class RoomDiaryRepository(
     private fun DiaryRecord?.freshDetails(): Boolean =
         this?.metadata?.detailsUpdatedAt.isFresh(DETAILS_TTL)
 
+    // Выполнение операций Room
+    // Ошибку хранилища переводим в общий тип ошибок. Отмена корутины передаётся вызывающему коду.
     private suspend fun <T> transaction(block: suspend () -> T): T =
         storage { database.withTransaction { block() } }
 
@@ -277,6 +306,7 @@ internal class RoomDiaryRepository(
 
     private data class CatalogRead(val updatedAt: Long, val items: List<MediaSummary>)
 
+    // Фиксированный набор блокировок ограничивает расход памяти при большом числе ключей.
     private class RequestLocks {
         private val locks = List(32) { Mutex() }
         fun forKey(key: Any) = locks[(key.hashCode() and Int.MAX_VALUE) % locks.size]
@@ -290,6 +320,7 @@ private fun checkOperation(valid: Boolean) {
     if (!valid) throw MediaLoadException(MediaFailure.OPERATION)
 }
 
+/** Для разового чтения сохраняет уже полученный кэш при ошибке следующего обновления. */
 private suspend fun <T : Any> Flow<T>.lastAvailable(): T {
     var latest: T? = null
     try {

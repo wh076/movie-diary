@@ -20,10 +20,13 @@ import kotlinx.serialization.SerializationException
 import retrofit2.HttpException
 import java.io.IOException
 
+/** Выполняет запросы TMDB и отдаёт репозиторию проверенные модели приложения. */
 internal class TmdbRemote(private val api: TmdbApi, private val configured: Boolean) : MediaRemote {
     private val genresLock = Mutex()
     private var genreCache: Map<MediaType, Map<Int, String>>? = null
 
+    // Каталог и поиск
+    // Пустой запрос объединяет популярные фильмы и сериалы, а поисковая выдача пропускает другие типы.
     override suspend fun catalog(query: String): List<RemoteMedia> = request {
         coroutineScope {
             val genreNames = async { loadGenres() }
@@ -43,6 +46,8 @@ internal class TmdbRemote(private val api: TmdbApi, private val configured: Bool
         }
     }
 
+    // Подробности и эпизоды
+    // Карточку запрашиваем по числовому ID TMDB и сверяем ID ответа перед сохранением.
     override suspend fun details(key: MediaKey, tmdbId: Long): RemoteMedia = request {
         val dto = when (key.type) {
             MediaType.MOVIE -> api.movie(tmdbId)
@@ -60,6 +65,8 @@ internal class TmdbRemote(private val api: TmdbApi, private val configured: Bool
         }.distinctBy { it.number }.sortedBy { it.number }
     }
 
+    // Справочник жанров
+    // Имена загружаются параллельно для обоих типов и держатся в памяти до конца жизни источника.
     private suspend fun loadGenres() = genresLock.withLock {
         genreCache ?: coroutineScope {
             val movies = async { api.genres(MediaType.MOVIE.routeValue).genres.names() }
@@ -69,6 +76,8 @@ internal class TmdbRemote(private val api: TmdbApi, private val configured: Bool
         }
     }
 
+    // Преобразование ошибок
+    // HTTP-статусы, ошибки сети и разбора ответа переводим в причины, понятные интерфейсу.
     private suspend fun <T> request(block: suspend () -> T): T {
         if (!configured) throw MediaLoadException(MediaFailure.TOKEN_MISSING)
         return try {
@@ -94,6 +103,8 @@ internal class TmdbRemote(private val api: TmdbApi, private val configured: Bool
     }
 }
 
+// Преобразование DTO
+// Тип в составе ключа разделяет фильм и сериал даже при одинаковом числовом ID.
 internal fun tmdbKey(type: MediaType, id: Long): MediaKey =
     MediaKey("tmdb-${type.routeValue}-$id", type)
 
@@ -111,6 +122,7 @@ internal fun MediaDto.toMedia(type: MediaType, genreNames: Map<Int, String> = em
             ?.let { "https://image.tmdb.org/t/p/w342$it" },
         tmdbRating = voteAverage?.takeIf { it in 0.0..10.0 && (voteCount ?: 0) > 0 }
     )
+    // При известных размерах обычных сезонов считаем их серии без спецвыпусков.
     val seasonRows = seasons.orEmpty().mapNotNull { season ->
         val number = season.number?.takeIf { it >= 0 } ?: return@mapNotNull null
         CachedSeason(number, season.episodeCount?.takeIf { it >= 0 })

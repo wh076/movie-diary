@@ -41,7 +41,10 @@ import org.junit.Before
 import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
+/** Проверяет переходы UiState с управляемым временем и тестовым репозиторием. */
 class ScreenStateTest {
+    // Жизненный цикл тестовых ViewModel
+    // Хранилище очищается после каждого теста, чтобы завершить корутины моделей.
     private val dispatcher = StandardTestDispatcher()
     private val store = ViewModelStore()
     private var modelCount = 0
@@ -58,6 +61,7 @@ class ScreenStateTest {
         return model
     }
 
+    // Восстановление параметров и темы из SavedStateHandle
     @Test fun extraFiltersResetTogetherAndSavedValuesRestore() = runTest(dispatcher) {
         val saved = SavedStateHandle()
         val model = keep(CollectionViewModel(saved, null))
@@ -96,6 +100,7 @@ class ScreenStateTest {
         assertEquals(ThemeMode.SYSTEM, restored.uiState.value.themeMode)
     }
 
+    // Отмена устаревшего поиска и восстановление после ошибки
     @Test fun catalogCancelsPreviousQueryAndRetriesFailedResult() = runTest(dispatcher) {
         val movie = title("same-id").summary
         val series = title("same-id", type = MediaType.TV).summary
@@ -129,6 +134,7 @@ class ScreenStateTest {
         assertEquals(LoadState.Ready(listOf(series)), model.uiState.value.results)
     }
 
+    // Подтверждённые данные и ошибка сохранения карточки
     @Test fun detailsUsesCommittedResponseAndKeepsPreviousDataOnSaveFailure() = runTest(dispatcher) {
         val summary = title("local-show", type = MediaType.TV).summary
         val initial = MediaDetails(summary, personalRating = 7, status = WatchStatus.WATCHING)
@@ -189,6 +195,8 @@ class ScreenStateTest {
         assertEquals(LoadState.Ready(updated), model.uiState.value.details)
     }
 
+    // Обновление при наличии кэша
+    // Управляем завершением потока, чтобы проверить состояние до и после ошибки.
     @Test fun catalogRefreshKeepsQueryAndFilterWhenFilteredResultsAreEmptyAndNetworkFails() = runTest(dispatcher) {
         val movie = title("movie").summary
         val attempts = mutableListOf<Pair<String, Boolean>>()
@@ -251,6 +259,7 @@ class ScreenStateTest {
         assertEquals(before.copy(failure = MediaFailure.OFFLINE), model.uiState.value)
     }
 
+    // Быстрое добавление в планы для обоих типов произведений
     @Test fun addToCollectionSavesFilmAndSeriesAsPlannedOnce() = runTest(dispatcher) {
         for (type in MediaType.entries) {
             val details = MediaDetails(title("new", type = type).summary)

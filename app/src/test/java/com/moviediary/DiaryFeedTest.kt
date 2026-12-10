@@ -19,6 +19,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
+/** Проверяет замену подписки и получение изменений после первого снимка. */
 class DiaryFeedTest {
     @Test fun retriesEmptyFlowAndReceivesLaterUpdatesWithoutReloading() = runTest {
         val next = MutableStateFlow(snapshot())

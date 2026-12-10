@@ -38,6 +38,8 @@ import com.moviediary.ui.media.MediaPoster
 import com.moviediary.ui.media.MediaType
 import java.util.UUID
 
+// Экран карточки
+// Отображает UiState, а правки отправляет в ViewModel через переданные обработчики.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DetailsScreen(
@@ -52,6 +54,8 @@ fun DetailsScreen(
     onEpisodesRequested: (Int, Boolean) -> Unit,
     onEpisodesClosed: () -> Unit
 ) {
+    // Восстановление диалогов
+    // Сохраняем ID подтверждения и признаки открытых диалогов при пересоздании экрана.
     var watchId by rememberSaveable { mutableStateOf<String?>(null) }
     var confirmingRewatch by rememberSaveable { mutableStateOf(false) }
     var seasonNumber by rememberSaveable { mutableStateOf<Int?>(null) }
@@ -65,6 +69,7 @@ fun DetailsScreen(
     val details = result.value
     val enabled = state.canEdit && !state.saving && !state.refreshing
     val series = details.series.takeIf { details.summary.key.type == MediaType.TV }
+    // Подтверждение закрывается после получения ID успешно записанного действия.
     LaunchedEffect(state.lastWatchId) {
         if (state.lastWatchId != null && state.lastWatchId == watchId) watchId = null
     }
@@ -86,6 +91,8 @@ fun DetailsScreen(
             onRemove()
         }, onDismiss = { remove = false })
     }
+    // Содержимое карточки
+    // Обновление запускает повторную загрузку, а уже готовые данные остаются на экране.
     PullToRefreshBox(
         modifier = Modifier.fillMaxSize(),
         isRefreshing = state.refreshing,
@@ -151,6 +158,8 @@ fun DetailsScreen(
                 }
             }
             if (!state.canEdit) item { Text(stringResource(R.string.details_edit_unavailable)) }
+            // Сезоны и прогресс
+            // Выбор сезона открывает диалог, а итоговый прогресс приходит из ViewModel.
             if (series != null) {
                 item { SeriesProgress(series, state.progress) }
                 val seasons = series.seasonsProgress.orEmpty()
@@ -192,6 +201,8 @@ fun DetailsScreen(
     }
 }
 
+// Блоки карточки
+// Блок сведений принимает отдельный Composable для действия с коллекцией.
 @Composable
 private fun MediaInformation(details: MediaDetails, collectionAction: @Composable () -> Unit) {
     val summary = details.summary
@@ -238,6 +249,8 @@ private fun SeriesProgress(series: SeriesDetails, progress: WatchProgress?) {
     }
 }
 
+// Меню личных данных
+// Отображают сохранённые значения и передают выбранную оценку или статус.
 @Composable
 private fun PersonalDetails(
     details: MediaDetails,

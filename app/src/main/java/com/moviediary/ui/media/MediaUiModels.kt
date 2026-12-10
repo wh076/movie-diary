@@ -20,6 +20,7 @@ data class MediaSummary(
     val tmdbRating: Double? = null
 )
 
+/** Отделяет пустой успешный результат от загрузки, ошибки и недоступного источника. */
 sealed interface LoadState<out T> {
     data object Unavailable : LoadState<Nothing>
     data object Loading : LoadState<Nothing>

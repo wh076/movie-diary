@@ -6,6 +6,8 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
+// Палитры приложения
+// Компоненты получают цвета из общей темы MaterialTheme.
 private val MovieDiaryColors = darkColorScheme(
     primary = Color(0xFFD6B56D),
     onPrimary = Color(0xFF352600),
@@ -32,6 +34,7 @@ private val MovieDiaryLightColors = lightColorScheme(
     surfaceContainer = Color(0xFFF2EBE0)
 )
 
+/** Применяет выбранную палитру ко всему переданному содержимому Compose. */
 @Composable
 fun MovieDiaryTheme(dark: Boolean = true, content: @Composable () -> Unit) {
     MaterialTheme(

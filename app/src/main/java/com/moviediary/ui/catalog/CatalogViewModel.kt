@@ -23,6 +23,7 @@ enum class CatalogCategory(val type: MediaType?) {
     ALL(null), MOVIES(MediaType.MOVIE), SERIES(MediaType.TV)
 }
 
+/** Хранит введённый запрос, выбранную категорию и состояние выдачи или обновления. */
 data class CatalogUiState(
     val query: String = "",
     val category: CatalogCategory = CatalogCategory.ALL,
@@ -38,6 +39,7 @@ fun interface CatalogSource {
         flow { emit(loadCatalog(query)) }
 }
 
+/** Принимает действия каталога и публикует последнее состояние через StateFlow только для чтения. */
 class CatalogViewModel(
     private val savedState: SavedStateHandle,
     private val source: CatalogSource?
@@ -58,6 +60,8 @@ class CatalogViewModel(
         load()
     }
 
+    // Поиск и выбор категории
+    // Сохраняем ввод в SavedStateHandle. Поиск использует запрос без крайних пробелов, категория фильтрует уже полученные записи.
     fun onQueryChange(query: String) {
         val previousQuery = uiState.value.query.trim()
         savedState["query"] = query
@@ -74,6 +78,8 @@ class CatalogViewModel(
         if (!uiState.value.refreshing) load(forceRefresh = true)
     }
 
+    // Асинхронная загрузка выдачи
+    // Новый запрос отменяет предыдущую работу. Пауза в 400 мс откладывает запрос, пока пользователь печатает.
     private fun load(debounce: Boolean = false, forceRefresh: Boolean = false) {
         val catalogSource = source ?: return
         val query = uiState.value.query.trim()
@@ -85,6 +91,7 @@ class CatalogViewModel(
         loadJob = viewModelScope.launch {
             if (debounce) delay(400)
             try {
+                // Каждую порцию из кэша или сети фильтруем по текущей категории.
                 catalogSource.catalogUpdates(query, forceRefresh).collect { results ->
                     ensureActive()
                     catalog = results.distinctBy { it.key }
@@ -93,6 +100,7 @@ class CatalogViewModel(
                 mutableState.update { it.copy(refreshing = false) }
             } catch (exception: CancellationException) {
                 throw exception
+            // При ошибке обновления оставляем готовую выдачу и отдельно сообщаем причину.
             } catch (error: Exception) {
                 ensureActive()
                 mutableState.update {
@@ -106,6 +114,7 @@ class CatalogViewModel(
         }
     }
 
+    // Фильтрация полученной выдачи
     private fun filter(state: CatalogUiState): CatalogUiState =
         if (state.results is LoadState.Ready) state.copy(results = matchingItems(state)) else state
 

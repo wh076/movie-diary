@@ -12,11 +12,13 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/** Проверяет сводку из коллекции и истории на заранее известных значениях. */
 class StatsLogicTest {
     private val movie = title("same-id", runtime = 100)
     private val series = title("same-id", type = MediaType.TV, episodeMinutes = 30, episodes = 8)
     private val planned = title("planned", runtime = 90)
 
+    // Счётчики, оценки и даты просмотров
     @Test fun countsCompletedStatusesEpisodesAndRewatchesIndependently() {
         val result = statsContent(snapshot(
             entries = listOf(entry(movie, WatchStatus.COMPLETED), entry(series, WatchStatus.COMPLETED), entry(planned)),
@@ -55,6 +57,7 @@ class StatsLogicTest {
         )
     }
 
+    // Длительность просмотра и недостающие метаданные
     @Test fun timeCountsRepeatsAndAddsOnlyNewPartialSeriesProgress() {
         val fallback = title("no-event", runtime = 50)
         val events = listOf(

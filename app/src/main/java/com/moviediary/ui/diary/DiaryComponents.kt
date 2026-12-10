@@ -28,6 +28,8 @@ import com.moviediary.ui.media.MediaSummary
 
 internal val diaryCardSpacing = 12.dp
 
+// Переиспользуемые секции
+// Панель задаёт оформление, а содержимое получает как Composable-лямбду.
 @Composable
 internal fun DiarySection(title: String, content: @Composable ColumnScope.() -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -50,6 +52,8 @@ internal fun DiaryPanel(content: @Composable ColumnScope.() -> Unit) {
     }
 }
 
+// Карточка дневника
+// Заголовок и постер общие, а статус, оценку или дату вызывающий экран добавляет через content.
 @Composable
 internal fun DiaryMediaCard(
     summary: MediaSummary,
@@ -81,6 +85,8 @@ internal fun DiaryMediaCard(
     }
 }
 
+// Метки и показатели
+// Принимаем Modifier у метки статуса, чтобы родитель мог задать её размещение.
 @Composable
 internal fun StatusLabel(status: WatchStatus, modifier: Modifier = Modifier) {
     val color = when (status) {
