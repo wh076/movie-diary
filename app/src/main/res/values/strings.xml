@@ -57,7 +57,6 @@
     <string name="stats_title">Статистика</string>
     <string name="profile_title">Профиль</string>
     <string name="diary_unavailable">Источник данных дневника ещё не подключён</string>
-    <string name="refresh">Обновить</string>
     <string name="home_continue">Продолжить просмотр</string>
     <string name="home_continue_empty">Здесь появятся сериалы, которые вы смотрите или пересматриваете</string>
     <string name="home_recent">Недавно просмотрено</string>
@@ -119,7 +118,8 @@
     <string name="data_storage">Не удалось обратиться к локальному хранилищу.</string>
     <string name="data_operation">Не удалось выполнить действие. Проверьте введённые данные.</string>
     <string name="data_expired_title">Данные произведения нужно обновить</string>
-    <string name="data_refresh">Обновить</string>
+    <string name="data_add_to_collection">Добавить в мои списки</string>
+    <string name="data_in_collection">В моих списках · %1$s</string>
     <string name="data_watch">Отметить просмотр</string>
     <string name="data_rewatch">Отметить повторный просмотр</string>
     <string name="data_watch_date">Дата просмотра</string>

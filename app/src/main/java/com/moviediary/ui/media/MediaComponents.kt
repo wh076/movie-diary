@@ -3,15 +3,12 @@ package com.moviediary.ui.media
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -85,14 +82,6 @@ fun MediaLoadFeedback(
 }
 
 @Composable
-fun CachedDataRefresh(refreshing: Boolean, failure: MediaFailure?, onRefresh: () -> Unit) {
-    Column(Modifier.fillMaxWidth()) {
-        if (refreshing) LinearProgressIndicator(Modifier.fillMaxWidth())
-        failure?.let { Text(stringResource(it.label), color = MaterialTheme.colorScheme.error) }
-        if (!refreshing) {
-            TextButton(onClick = onRefresh) {
-                Text(stringResource(if (failure == null) R.string.data_refresh else R.string.retry))
-            }
-        }
-    }
+fun RefreshError(failure: MediaFailure) {
+    Text(stringResource(failure.label), color = MaterialTheme.colorScheme.error)
 }

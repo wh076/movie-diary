@@ -9,13 +9,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -29,19 +32,20 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.moviediary.R
 import com.moviediary.ui.diary.WatchConfirmation
-import com.moviediary.ui.media.CachedDataRefresh
 import com.moviediary.ui.media.LoadState
 import com.moviediary.ui.media.MediaLoadFeedback
 import com.moviediary.ui.media.MediaPoster
 import com.moviediary.ui.media.MediaType
 import java.util.UUID
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DetailsScreen(
     state: DetailsUiState,
     onRetry: () -> Unit,
     onRatingChange: (Int) -> Unit,
     onStatusChange: (WatchStatus) -> Unit,
+    onAddToCollection: () -> Unit,
     onSeasonProgress: (Int, Int) -> Unit,
     onConfirmWatch: (WatchConfirmation) -> Unit,
     onRemove: () -> Unit,
@@ -82,83 +86,106 @@ fun DetailsScreen(
             onRemove()
         }, onDismiss = { remove = false })
     }
-    LazyColumn(
+    PullToRefreshBox(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        isRefreshing = state.refreshing,
+        onRefresh = onRetry
     ) {
-        item { CachedDataRefresh(state.refreshing, state.failure, onRetry) }
-        item {
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                MediaPoster(details.summary.posterUrl, Modifier.size(width = 180.dp, height = 270.dp))
-            }
-        }
-        item { MediaInformation(details) }
-        item {
-            PersonalDetails(
-                details = details,
-                enabled = enabled,
-                onRatingChange = onRatingChange,
-                onStatusChange = onStatusChange
-            )
-        }
-        if (details.canConfirmWatch) item {
-            OutlinedButton(onClick = {
-                confirmingRewatch = details.hasWatchHistory
-                watchId = UUID.randomUUID().toString()
-            }, enabled = enabled) {
-                Text(stringResource(if (details.hasWatchHistory) R.string.data_rewatch else R.string.data_watch))
-            }
-        }
-        if (details.status != null) item {
-            TextButton(onClick = { remove = true }, enabled = enabled) {
-                Text(stringResource(R.string.data_remove))
-            }
-        }
-        when {
-            state.saving -> item { Text(stringResource(R.string.details_saving)) }
-            state.saveFailed -> item {
-                Text(
-                    stringResource(state.saveFailure?.label ?: R.string.details_save_failed),
-                    color = MaterialTheme.colorScheme.error
-                )
-            }
-            !state.canEdit -> item { Text(stringResource(R.string.details_edit_unavailable)) }
-        }
-        if (series != null) {
-            item { SeriesProgress(series, state.progress) }
-            val seasons = series.seasonsProgress.orEmpty()
-            if (seasons.isNotEmpty()) item {
-                DetailsMenu(
-                    label = stringResource(R.string.data_edit_season),
-                    enabled = enabled,
-                    options = seasons,
-                    optionLabel = { seasonLabel(it.seasonNumber) },
-                    onSelect = { seasonNumber = it.seasonNumber }
-                )
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            state.failure?.let { failure ->
+                item {
+                    Text(stringResource(failure.label), color = MaterialTheme.colorScheme.error)
+                }
             }
             item {
-                Text(
-                    stringResource(R.string.watched_episodes),
-                    style = MaterialTheme.typography.titleMedium
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    MediaPoster(details.summary.posterUrl, Modifier.size(width = 180.dp, height = 270.dp))
+                }
+            }
+            item {
+                MediaInformation(details) {
+                    if (state.canEdit) {
+                        if (details.status == null) {
+                            Button(onClick = onAddToCollection, enabled = enabled) {
+                                Text(stringResource(R.string.data_add_to_collection))
+                            }
+                        } else {
+                            Text(
+                                stringResource(R.string.data_in_collection, stringResource(details.status.label)),
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        when {
+                            state.saving -> Text(stringResource(R.string.details_saving))
+                            state.saveFailed -> Text(
+                                stringResource(state.saveFailure?.label ?: R.string.details_save_failed),
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
+                    }
+                }
+            }
+            item {
+                PersonalDetails(
+                    details = details,
+                    enabled = enabled,
+                    onRatingChange = onRatingChange,
+                    onStatusChange = onStatusChange
                 )
             }
-            val watched = state.watchedSeasons
-            when {
-                watched == null -> item { Text(stringResource(R.string.no_data)) }
-                watched.isEmpty() -> item { Text(stringResource(R.string.no_watched_episodes)) }
-                else -> items(watched, key = { it.seasonNumber }) { season ->
-                    val label = if (season.seasonNumber == 0) {
-                        stringResource(R.string.specials)
-                    } else {
-                        stringResource(R.string.season_number, season.seasonNumber)
+            if (details.canConfirmWatch) item {
+                OutlinedButton(onClick = {
+                    confirmingRewatch = details.hasWatchHistory
+                    watchId = UUID.randomUUID().toString()
+                }, enabled = enabled) {
+                    Text(stringResource(if (details.hasWatchHistory) R.string.data_rewatch else R.string.data_watch))
+                }
+            }
+            if (details.status != null) item {
+                TextButton(onClick = { remove = true }, enabled = enabled) {
+                    Text(stringResource(R.string.data_remove))
+                }
+            }
+            if (!state.canEdit) item { Text(stringResource(R.string.details_edit_unavailable)) }
+            if (series != null) {
+                item { SeriesProgress(series, state.progress) }
+                val seasons = series.seasonsProgress.orEmpty()
+                if (seasons.isNotEmpty()) item {
+                    DetailsMenu(
+                        label = stringResource(R.string.data_edit_season),
+                        enabled = enabled,
+                        options = seasons,
+                        optionLabel = { seasonLabel(it.seasonNumber) },
+                        onSelect = { seasonNumber = it.seasonNumber }
+                    )
+                }
+                item {
+                    Text(
+                        stringResource(R.string.watched_episodes),
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                }
+                val watched = state.watchedSeasons
+                when {
+                    watched == null -> item { Text(stringResource(R.string.no_data)) }
+                    watched.isEmpty() -> item { Text(stringResource(R.string.no_watched_episodes)) }
+                    else -> items(watched, key = { it.seasonNumber }) { season ->
+                        val label = if (season.seasonNumber == 0) {
+                            stringResource(R.string.specials)
+                        } else {
+                            stringResource(R.string.season_number, season.seasonNumber)
+                        }
+                        val episodes = if (season.watchedCount == 1) {
+                            stringResource(R.string.first_episode)
+                        } else {
+                            stringResource(R.string.watched_episode_range, season.watchedCount)
+                        }
+                        Text(stringResource(R.string.season_watched_episodes, label, episodes))
                     }
-                    val episodes = if (season.watchedCount == 1) {
-                        stringResource(R.string.first_episode)
-                    } else {
-                        stringResource(R.string.watched_episode_range, season.watchedCount)
-                    }
-                    Text(stringResource(R.string.season_watched_episodes, label, episodes))
                 }
             }
         }
@@ -166,10 +193,11 @@ fun DetailsScreen(
 }
 
 @Composable
-private fun MediaInformation(details: MediaDetails) {
+private fun MediaInformation(details: MediaDetails, collectionAction: @Composable () -> Unit) {
     val summary = details.summary
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(summary.title, style = MaterialTheme.typography.headlineSmall)
+        collectionAction()
         details.originalTitle?.takeIf { it.isNotBlank() && it != summary.title }?.let {
             Text(stringResource(R.string.original_title, it))
         }

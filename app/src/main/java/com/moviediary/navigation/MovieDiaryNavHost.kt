@@ -78,6 +78,7 @@ private enum class Tab(val route: Any, val label: Int, val title: Int, val icon:
 fun MovieDiaryNavHost(
     profileState: ProfileUiState,
     onThemeChange: (ThemeMode) -> Unit,
+    onProfileRefresh: () -> Unit,
     repository: DiaryRepository
 ) {
     val navController = rememberNavController()
@@ -163,6 +164,7 @@ fun MovieDiaryNavHost(
                     onYear = model::onYear,
                     onGenre = model::onGenre,
                     onResetExtras = model::resetExtraFilters,
+                    onRefresh = model::refresh,
                     onRetry = model::retry,
                     onMediaClick = onMediaClick
                 )
@@ -172,10 +174,10 @@ fun MovieDiaryNavHost(
                     initializer { StatsViewModel(repository) }
                 })
                 val state by model.uiState.collectAsStateWithLifecycle()
-                StatsScreen(state, model::retry, onMediaClick)
+                StatsScreen(state, model::refresh, model::retry, onMediaClick)
             }
             composable<Profile> {
-                ProfileScreen(profileState, onThemeChange)
+                ProfileScreen(profileState, onThemeChange, onProfileRefresh)
             }
             composable<Details> { entry ->
                 val route = entry.toRoute<Details>()
@@ -189,7 +191,7 @@ fun MovieDiaryNavHost(
                     val state by model.uiState.collectAsStateWithLifecycle()
                     DetailsScreen(
                         state, model::retry, model::onRatingChange, model::onStatusChange,
-                        model::onSeasonProgress, model::onConfirmWatch, model::onRemove,
+                        model::onAddToCollection, model::onSeasonProgress, model::onConfirmWatch, model::onRemove,
                         model::onEpisodesRequested, model::onEpisodesClosed
                     )
                 }

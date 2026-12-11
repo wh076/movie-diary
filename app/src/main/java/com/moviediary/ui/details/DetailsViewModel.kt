@@ -122,6 +122,11 @@ class DetailsViewModel(
         save { setStatus(key, status) }
     }
 
+    fun onAddToCollection() {
+        val details = (uiState.value.details as? LoadState.Ready)?.value ?: return
+        if (details.status == null) onStatusChange(WatchStatus.PLANNED)
+    }
+
     fun onSeasonProgress(season: Int, watched: Int) = save { setSeasonProgress(key, season, watched) }
 
     fun onConfirmWatch(confirmation: WatchConfirmation) =

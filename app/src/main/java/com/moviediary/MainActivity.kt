@@ -19,15 +19,23 @@ import com.moviediary.navigation.MovieDiaryNavHost
 import com.moviediary.ui.profile.ProfileViewModel
 import com.moviediary.ui.profile.ThemeMode
 import com.moviediary.ui.theme.MovieDiaryTheme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
     private val profileViewModel: ProfileViewModel by viewModels {
         val preferences = getSharedPreferences("appearance", MODE_PRIVATE)
         viewModelFactory {
             initializer {
-                val initial = ThemeMode.entries.firstOrNull { it.name == preferences.getString("theme", null) }
-                    ?: ThemeMode.DARK
-                ProfileViewModel(createSavedStateHandle(), initial) { mode ->
+                fun readTheme(): ThemeMode? {
+                    val name = preferences.getString("theme", null)
+                    return ThemeMode.entries.firstOrNull { it.name == name }
+                }
+                ProfileViewModel(
+                    createSavedStateHandle(),
+                    readTheme() ?: ThemeMode.DARK,
+                    readMode = { withContext(Dispatchers.IO) { readTheme() } }
+                ) { mode ->
                     preferences.edit().putString("theme", mode.name).apply()
                 }
             }
@@ -50,7 +58,7 @@ class MainActivity : ComponentActivity() {
                 enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
             }
             MovieDiaryTheme(dark = dark) {
-                MovieDiaryNavHost(profileState, profileViewModel::onThemeChange, repository)
+                MovieDiaryNavHost(profileState, profileViewModel::onThemeChange, profileViewModel::refresh, repository)
             }
         }
     }

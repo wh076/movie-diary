@@ -13,11 +13,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -26,13 +28,13 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.moviediary.R
 import com.moviediary.ui.EmptyScreen
-import com.moviediary.ui.media.CachedDataRefresh
 import com.moviediary.ui.media.LoadState
 import com.moviediary.ui.media.MediaKey
 import com.moviediary.ui.media.MediaLoadFeedback
 import com.moviediary.ui.media.MediaPoster
 import com.moviediary.ui.media.MediaSummary
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CatalogScreen(
     state: CatalogUiState,
@@ -72,27 +74,41 @@ fun CatalogScreen(
             }
         }
 
-        if (state.results is LoadState.Ready) {
-            Column(Modifier.padding(horizontal = 16.dp)) {
-                CachedDataRefresh(state.refreshing, state.failure, onRetry)
-            }
-        }
         when (val results = state.results) {
-            is LoadState.Ready -> if (results.value.isEmpty()) {
-                val message = when {
-                    state.query.isNotBlank() -> R.string.catalog_no_results
-                    state.category != CatalogCategory.ALL -> R.string.catalog_category_empty
-                    else -> R.string.catalog_empty
+            is LoadState.Ready -> {
+                state.failure?.let {
+                    Text(
+                        stringResource(it.label),
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        color = MaterialTheme.colorScheme.error
+                    )
                 }
-                EmptyScreen(stringResource(message))
-            } else {
-                LazyColumn(
+                PullToRefreshBox(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    isRefreshing = state.refreshing,
+                    onRefresh = onRetry
                 ) {
-                    items(results.value, key = { "${it.key.type.routeValue}:${it.key.id}" }) { item ->
-                        CatalogCard(item, onClick = { onMediaClick(item.key) })
+                    val isEmpty = results.value.isEmpty()
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = if (isEmpty) PaddingValues(0.dp)
+                            else PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        if (isEmpty) {
+                            item {
+                                val message = when {
+                                    state.query.isNotBlank() -> R.string.catalog_no_results
+                                    state.category != CatalogCategory.ALL -> R.string.catalog_category_empty
+                                    else -> R.string.catalog_empty
+                                }
+                                EmptyScreen(stringResource(message), Modifier.fillParentMaxSize())
+                            }
+                        } else {
+                            items(results.value, key = { "${it.key.type.routeValue}:${it.key.id}" }) { item ->
+                                CatalogCard(item, onClick = { onMediaClick(item.key) })
+                            }
+                        }
                     }
                 }
             }

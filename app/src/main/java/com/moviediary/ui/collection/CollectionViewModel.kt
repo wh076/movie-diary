@@ -12,6 +12,7 @@ import com.moviediary.ui.diary.DiaryRepository
 import com.moviediary.ui.diary.DiarySnapshot
 import com.moviediary.ui.diary.card
 import com.moviediary.ui.media.LoadState
+import com.moviediary.ui.media.MediaFailure
 import com.moviediary.ui.media.MediaType
 import java.text.Collator
 import java.util.Locale
@@ -44,7 +45,9 @@ data class CollectionContent(
 
 data class CollectionUiState(
     val filters: CollectionFilters = CollectionFilters(),
-    val content: LoadState<CollectionContent> = LoadState.Unavailable
+    val content: LoadState<CollectionContent> = LoadState.Unavailable,
+    val refreshing: Boolean = false,
+    val failure: MediaFailure? = null
 )
 
 class CollectionViewModel(
@@ -54,14 +57,14 @@ class CollectionViewModel(
     private val diary = DiaryFeed(repository, viewModelScope)
     private val filters = savedState.getStateFlow(FILTERS_KEY, Json.encodeToString(CollectionFilters()))
 
-    val uiState = combine(filters, diary.state) { encoded, state ->
+    val uiState = combine(filters, diary.state) { encoded, feed ->
         val filters = decodeFilters(encoded)
-        CollectionUiState(filters, when (state) {
+        CollectionUiState(filters, when (val state = feed.content) {
             is LoadState.Ready -> LoadState.Ready(collectionContent(state.value, filters))
             LoadState.Loading -> LoadState.Loading
             LoadState.Error -> LoadState.Error
             LoadState.Unavailable -> LoadState.Unavailable
-        })
+        }, feed.refreshing, feed.failure)
     }.stateIn(
         viewModelScope,
         SharingStarted.Eagerly,
@@ -77,6 +80,7 @@ class CollectionViewModel(
     fun resetExtraFilters() = updateFilters { copy(type = null, year = null, genreId = null) }
 
     fun retry() = diary.reload()
+    fun refresh() = diary.reload(refresh = true)
 
     private fun updateFilters(change: CollectionFilters.() -> CollectionFilters) {
         savedState[FILTERS_KEY] = Json.encodeToString(decodeFilters(filters.value).change())
