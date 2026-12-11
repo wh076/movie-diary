@@ -17,7 +17,9 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/** Проверяет преобразования сетевых данных и правила формата даты просмотра. */
 class TmdbMappingTest {
+    // Локализация, ключи и данные сезонов
     @Test fun mapsLocalizedMovieAndPreservesUnknownFields() {
         val dto = Json { ignoreUnknownKeys = true }.decodeFromString<MediaDto>(
             """{"id":11,"title":" ","original_title":"Arrival","release_date":null,
@@ -57,6 +59,7 @@ class TmdbMappingTest {
         assertEquals(SeriesStatus.CANCELLED, show.seriesStatus)
     }
 
+    // Отбрасывание некорректных входных данных
     @Test fun rejectsInvalidIdsOrMissingLocalizedAndOriginalNames() {
         assertNull(MediaDto(id = -1, title = "Film").toMedia(MediaType.MOVIE))
         assertNull(MediaDto(id = 1, name = " ").toMedia(MediaType.TV))

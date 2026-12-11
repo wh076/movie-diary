@@ -17,6 +17,7 @@ internal data class DiaryFeedState(
     val failure: MediaFailure? = null
 )
 
+/** Общая подписка на дневник для главной, коллекции и статистики. Scope передаёт ViewModel. */
 internal class DiaryFeed(
     private val repository: DiaryRepository?,
     private val scope: CoroutineScope
@@ -29,6 +30,8 @@ internal class DiaryFeed(
         reload()
     }
 
+    // Повторная подписка и обновление
+    // Заменяем предыдущую корутину и при наличии готовых данных оставляем их на экране.
     fun reload(refresh: Boolean = false) {
         val source = repository ?: return
         if (state.value.refreshing || state.value.content == LoadState.Loading) return
@@ -48,6 +51,7 @@ internal class DiaryFeed(
                     }
                 } else null
                 ensureActive()
+                // Room присылает первый снимок и следующие изменения без ручного запроса от экрана.
                 source.observeDiary().collect {
                     ensureActive()
                     mutableState.value = DiaryFeedState(LoadState.Ready(it), failure = refreshFailure)
@@ -56,6 +60,7 @@ internal class DiaryFeed(
                 if (state.value.content == LoadState.Loading || state.value.refreshing) {
                     mutableState.value = DiaryFeedState(cached ?: LoadState.Error, failure = MediaFailure.STORAGE)
                 }
+            // Отмена при замене подписки или очистке ViewModel не считается ошибкой загрузки.
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {

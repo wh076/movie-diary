@@ -25,6 +25,8 @@ import com.moviediary.ui.media.LoadState
 import com.moviediary.ui.media.MediaKey
 import com.moviediary.ui.media.MediaLoadFeedback
 
+// Главная страница дневника
+// Получает уже рассчитанные разделы и передаёт нажатие на произведение через его ключ.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
@@ -40,6 +42,8 @@ fun HomeScreen(
         return
     }
     val content = loaded.value
+    // Локальное обновление и список разделов
+    // Жест перечитывает дневник. У каждого раздела есть сообщение для пустого содержимого.
     PullToRefreshBox(
         isRefreshing = state.refreshing,
         onRefresh = onRefresh,

@@ -21,6 +21,8 @@ import com.moviediary.ui.media.MediaType
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
+// Преобразование ответа сети в строки Room
+// Отдельная метка времени показывает, была ли загружена полная карточка.
 internal fun RemoteMedia.identity() = MediaIdentity(summary.key.id, summary.key.type.routeValue, tmdbId)
 
 internal fun RemoteMedia.metadata(updatedAt: Long, fullDetails: Boolean) = MediaMetadata(
@@ -30,6 +32,7 @@ internal fun RemoteMedia.metadata(updatedAt: Long, fullDetails: Boolean) = Media
     updatedAt.takeIf { fullDetails }
 )
 
+// При обновлении каталога сохраняем дополнительные поля и дату загрузки полной карточки.
 internal fun MediaMetadata.withCatalogMetadata(catalog: MediaMetadata) = copy(
     title = catalog.title,
     originalTitle = catalog.originalTitle,
@@ -41,6 +44,8 @@ internal fun MediaMetadata.withCatalogMetadata(catalog: MediaMetadata) = copy(
     updatedAt = catalog.updatedAt
 )
 
+// Восстановление моделей приложения из Room
+// Если кэш названия истёк, запись дневника остаётся доступной с названием-заглушкой.
 internal fun MediaIdentity.key() = MediaKey(id, MediaType.entries.first { it.routeValue == type })
 
 internal fun MediaMetadata.summary(key: MediaKey) =
@@ -62,6 +67,8 @@ private fun DiaryRecord.title(fallbackTitle: String): DiaryTitle {
 private fun MediaMetadata.genres(): List<DiaryGenre> =
     Json.decodeFromString<List<CachedGenre>>(genresJson).map { DiaryGenre(it.id, it.name) }
 
+// Сводка сезонов
+// Объединяем загруженные сезоны с прогрессом. Для сохранённого прогресса без метаданных размер сезона неизвестен.
 internal fun DiaryRecord.seasons(): List<DiarySeason> {
     val known = metadata?.let { Json.decodeFromString<List<CachedSeason>>(it.seasonsJson) }.orEmpty()
     val byNumber = progress.associateBy { it.number }
@@ -74,6 +81,8 @@ internal fun DiaryRecord.seasons(): List<DiarySeason> {
         .map { DiarySeason(it.number, null, it.watchedCount) }).sortedBy { it.number }
 }
 
+// Состояние карточки из согласованного набора строк
+// Личные данные берём из коллекции, а возможность подтвердить просмотр считаем отдельно.
 internal fun DiaryRecord.details(fallbackTitle: String): MediaDetails {
     val title = title(fallbackTitle)
     return MediaDetails(
@@ -108,6 +117,8 @@ internal fun DiaryRecord.canCompleteSeries(): Boolean {
 
 internal fun CollectionRecord.watchStatus() = WatchStatus.entries.first { it.value == status }
 
+// Снимок для главной, списков и статистики
+// Одна запись базы может дать и позицию коллекции, и несколько событий истории.
 internal fun List<DiaryRecord>.snapshot(fallbackTitle: String): DiarySnapshot {
     val collection = mutableListOf<DiaryEntry>()
     val history = mutableListOf<WatchEvent>()

@@ -46,12 +46,14 @@ data class StatsContent(
     val emptyCollection: Boolean
 )
 
+/** Состояние статистики с рассчитанными показателями и результатом чтения дневника. */
 data class StatsUiState(
     val content: LoadState<StatsContent> = LoadState.Unavailable,
     val refreshing: Boolean = false,
     val failure: MediaFailure? = null
 )
 
+/** Преобразует изменения локального дневника в статистику, которую наблюдает экран. */
 class StatsViewModel(repository: DiaryRepository?) : ViewModel() {
     private val diary = DiaryFeed(repository, viewModelScope)
     val uiState = diary.state.map { feed ->
@@ -67,6 +69,8 @@ class StatsViewModel(repository: DiaryRepository?) : ViewModel() {
     fun refresh() = diary.reload(refresh = true)
 }
 
+// Показатели коллекции и истории
+// Статусы берём из коллекции, повторы и просмотры по годам считаем по событиям истории.
 internal fun statsContent(snapshot: DiarySnapshot): StatsContent {
     val entries = snapshot.collection
     val completed = entries.filter { it.status == WatchStatus.COMPLETED }
@@ -99,6 +103,8 @@ internal fun statsContent(snapshot: DiarySnapshot): StatsContent {
     )
 }
 
+// Расчёт времени просмотра
+// Складываем известную длительность и помечаем итог неполным, если для части записей данных недостаточно.
 private fun watchTime(snapshot: DiarySnapshot): WatchTime {
     val history = snapshot.history.groupBy { it.title.summary.key }
     var movies: Long? = null

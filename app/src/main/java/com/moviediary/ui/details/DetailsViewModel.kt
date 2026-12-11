@@ -22,6 +22,8 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 
+// Модели карточки и личных данных
+// Статус имеет устойчивое значение для базы и отдельный ресурс подписи.
 @Serializable
 enum class WatchStatus(val value: String, val label: Int) {
     WATCHING("watching", R.string.status_watching),
@@ -59,6 +61,7 @@ data class WatchProgress(val watched: Int, val total: Int?) {
         get() = total?.takeIf { it > 0 }?.let { (watched.toFloat() / it).coerceIn(0f, 1f) }
 }
 
+/** Разделяет состояние карточки, запись личных данных и загрузку списка серий. */
 data class DetailsUiState(
     val details: LoadState<MediaDetails> = LoadState.Unavailable,
     val progress: WatchProgress? = null,
@@ -76,6 +79,8 @@ data class DetailsUiState(
     val loadingEpisodes: Boolean = false
 )
 
+// Контракты загрузки и редактирования
+// В рабочем приложении оба контракта реализует переданный DiaryRepository.
 fun interface DetailsSource {
     suspend fun loadDetails(key: MediaKey): MediaDetails
     fun detailsUpdates(key: MediaKey, forceRefresh: Boolean): Flow<MediaDetails> =
@@ -92,6 +97,7 @@ interface PersonalDetailsActions {
     suspend fun removeFromCollection(key: MediaKey): MediaDetails = throw UnsupportedOperationException()
 }
 
+/** Управляет карточкой конкретного MediaKey и отдаёт Compose последнее состояние через StateFlow. */
 class DetailsViewModel(
     private val key: MediaKey,
     private val repository: DiaryRepository?
@@ -108,6 +114,8 @@ class DetailsViewModel(
         if (!uiState.value.refreshing && !uiState.value.saving) load(forceRefresh = true)
     }
 
+    // Действия с личными данными
+    // Повторный выбор текущей оценки снимает её. Кнопка добавления выбирает статус «В планах».
     fun onRatingChange(rating: Int) {
         if (rating !in 1..10) return
         save { details ->
@@ -134,6 +142,8 @@ class DetailsViewModel(
 
     fun onRemove() = save { removeFromCollection(key) }
 
+    // Эпизоды открытого сезона
+    // При смене сезона или закрытии списка отменяем прежнюю загрузку, чтобы она не меняла состояние нового диалога.
     fun onEpisodesRequested(season: Int, forceRefresh: Boolean = false) {
         val source = repository ?: return
         val state = uiState.value
@@ -176,6 +186,8 @@ class DetailsViewModel(
         )
     }
 
+    // Загрузка карточки
+    // Корутина привязана к ViewModel. Поток может отдать кэш и затем обновлённую карточку.
     private fun load(forceRefresh: Boolean = false) {
         val detailsSource = repository ?: return
         val previous = uiState.value
@@ -205,6 +217,8 @@ class DetailsViewModel(
         }
     }
 
+    // Сохранение действий
+    // Во время загрузки или записи новые правки пропускаются. Интерфейс получает данные после успешной транзакции.
     private fun save(watchId: String? = null, change: suspend PersonalDetailsActions.(MediaDetails) -> MediaDetails) {
         val editor = repository ?: return
         val state = uiState.value
@@ -229,6 +243,8 @@ class DetailsViewModel(
         }
     }
 
+    // Состояние для отображения
+    // Из полученной карточки считаем общий прогресс обычных сезонов и список сезонов с просмотренными сериями.
     private fun showDetails(details: MediaDetails) {
         require(details.summary.key == key)
         val series = details.series.takeIf { key.type == MediaType.TV }

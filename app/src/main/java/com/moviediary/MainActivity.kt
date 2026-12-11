@@ -22,7 +22,10 @@ import com.moviediary.ui.theme.MovieDiaryTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+/** Подключает общий репозиторий, тему приложения и граф экранов Compose. */
 class MainActivity : ComponentActivity() {
+    // Настройки внешнего вида
+    // ViewModel уровня Activity передаёт выбранную тему и экрану профиля, и корню приложения.
     private val profileViewModel: ProfileViewModel by viewModels {
         val preferences = getSharedPreferences("appearance", MODE_PRIVATE)
         viewModelFactory {
@@ -42,6 +45,8 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    // Запуск интерфейса
+    // Compose читает состояние темы с учётом жизненного цикла Activity.
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val repository = (application as MovieDiaryApplication).container.repository

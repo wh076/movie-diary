@@ -21,6 +21,7 @@ data class ProfileUiState(
     val failure: MediaFailure? = null
 )
 
+/** Управляет темой и получает функции чтения и записи настроек от Activity. */
 class ProfileViewModel(
     private val savedState: SavedStateHandle,
     initialMode: ThemeMode = ThemeMode.DARK,
@@ -32,6 +33,7 @@ class ProfileViewModel(
     )
     val uiState = mutableState.asStateFlow()
 
+    // Сохраняем тему для восстановления Activity и передаём её в постоянное хранилище.
     fun onThemeChange(value: ThemeMode) {
         if (uiState.value.refreshing) return
         savedState["theme_mode"] = value.name
@@ -39,6 +41,8 @@ class ProfileViewModel(
         persistMode(value)
     }
 
+    // Перечитывание настроек
+    // Работа идёт в корутине ViewModel, а ошибка чтения отображается как ошибка хранилища.
     fun refresh() {
         if (uiState.value.refreshing) return
         mutableState.update { it.copy(refreshing = true, failure = null) }

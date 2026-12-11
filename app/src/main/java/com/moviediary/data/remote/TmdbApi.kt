@@ -6,6 +6,7 @@ import retrofit2.http.GET
 import retrofit2.http.Path
 import retrofit2.http.Query
 
+/** Retrofit подставляет @Path в адрес, @Query в параметры и читает тело ответа в DTO. */
 internal interface TmdbApi {
     @GET("discover/movie")
     suspend fun movies(@Query("language") language: String = RUSSIAN): MediaPageDto
@@ -20,6 +21,8 @@ internal interface TmdbApi {
         @Query("include_adult") includeAdult: Boolean = false
     ): MediaPageDto
 
+    // Карточки и эпизоды
+    // Тип произведения определяет путь запроса, а числовые аргументы подставляются в него.
     @GET("movie/{id}")
     suspend fun movie(@Path("id") id: Long, @Query("language") language: String = RUSSIAN): MediaDto
 
@@ -40,6 +43,8 @@ internal interface TmdbApi {
     ): GenresDto
 }
 
+// Локализация ответа и модели JSON
+// SerialName связывает имена полей TMDB с именами свойств Kotlin, а nullable-поля допускают пропуски.
 private const val RUSSIAN = "ru-RU"
 
 @Serializable

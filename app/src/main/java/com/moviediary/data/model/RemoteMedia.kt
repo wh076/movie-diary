@@ -5,6 +5,7 @@ import com.moviediary.ui.media.MediaKey
 import com.moviediary.ui.media.MediaSummary
 import kotlinx.serialization.Serializable
 
+/** Проверенные данные TMDB, из которых репозиторий формирует записи кэша. */
 internal data class RemoteMedia(
     val summary: MediaSummary,
     val tmdbId: Long,
@@ -25,6 +26,7 @@ internal data class CachedGenre(val id: String, val name: String)
 @Serializable
 internal data class CachedSeason(val number: Int, val episodeCount: Int?)
 
+/** Сетевой контракт репозитория, позволяющий в тестах подставить управляемый источник. */
 internal interface MediaRemote {
     suspend fun catalog(query: String): List<RemoteMedia>
     suspend fun details(key: MediaKey, tmdbId: Long): RemoteMedia

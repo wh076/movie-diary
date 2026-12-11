@@ -22,7 +22,9 @@ import retrofit2.converter.kotlinx.serialization.asConverterFactory
 import java.io.IOException
 import java.util.concurrent.ConcurrentLinkedQueue
 
+/** Проверяет запросы Retrofit и ошибки на подставных HTTP-ответах. */
 class TmdbRemoteTest {
+    // Параметры поиска и фильтрация типов
     @Test fun usesLocalizedSearchAndExcludesPeopleAndUnknownTypes() = runBlocking {
         val requests = ConcurrentLinkedQueue<Request>()
         val remote = remote { request ->
@@ -48,6 +50,7 @@ class TmdbRemoteTest {
         assertEquals("false", search.url.queryParameter("include_adult"))
     }
 
+    // Преобразование ошибок ответа и конфигурации
     @Test fun mapsHttpErrorsAndInvalidResponses() = runBlocking {
         val key = tmdbKey(MediaType.MOVIE, 1)
         val cases = mapOf(
@@ -67,6 +70,8 @@ class TmdbRemoteTest {
         assertEquals(MediaFailure.TOKEN_MISSING, failure { remote.catalog("") })
     }
 
+    // Управляемые ответы HTTP
+    // Перехватчик возвращает ответ теста для сформированного Retrofit запроса.
     private fun remote(configured: Boolean = true, response: (Request) -> Response): TmdbRemote {
         val client = OkHttpClient.Builder().addInterceptor { response(it.request()) }.build()
         val api = Retrofit.Builder()

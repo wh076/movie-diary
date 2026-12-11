@@ -9,6 +9,7 @@ data class DiaryCard(
     val progress: WatchProgress? = null
 )
 
+// Общая модель карточки дневника для списков и статистики. У фильма нет прогресса по сериям.
 internal fun DiarySnapshot.card(entry: DiaryEntry): DiaryCard {
     val progress = if (entry.title.summary.key.type == MediaType.TV) {
         seasons[entry.title.summary.key]?.let { seasons ->

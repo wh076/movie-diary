@@ -47,6 +47,8 @@ import com.moviediary.ui.stats.StatsScreen
 import com.moviediary.ui.stats.StatsViewModel
 import kotlinx.serialization.Serializable
 
+// Типизированные маршруты
+// Вкладки не требуют аргументов, а карточке достаточно идентификатора и типа произведения.
 @Serializable
 private data object Home
 
@@ -81,6 +83,8 @@ fun MovieDiaryNavHost(
     onProfileRefresh: () -> Unit,
     repository: DiaryRepository
 ) {
+    // Текущий экран и переход к карточке
+    // Состояние стека определяет заголовок и видимость нижней панели.
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val destination = backStackEntry?.destination
@@ -112,6 +116,7 @@ fun MovieDiaryNavHost(
                     NavigationBarItem(
                         selected = selectedTab == tab,
                         onClick = {
+                            // При смене вкладки сохраняем её состояние и восстанавливаем его при возврате.
                             if (selectedTab != tab) navController.navigate(tab.route) {
                                 popUpTo(navController.graph.findStartDestination().id) { saveState = true }
                                 launchSingleTop = true
@@ -125,12 +130,15 @@ fun MovieDiaryNavHost(
             }
         }
     ) { innerPadding ->
+        // Связывание экранов с ViewModel
+        // Фабрики получают общий Repository, а экраны принимают состояние и обработчики действий.
         NavHost(navController, startDestination = Home, modifier = Modifier.padding(innerPadding)) {
             composable<Home> {
                 val model: HomeViewModel = viewModel(factory = viewModelFactory {
                     initializer { HomeViewModel(repository) }
                 })
                 val state by model.uiState.collectAsStateWithLifecycle()
+                // При возвращении на главную заново берём текущую дату для сводки.
                 LifecycleResumeEffect(model) {
                     model.onResume()
                     onPauseOrDispose {}
@@ -179,6 +187,8 @@ fun MovieDiaryNavHost(
             composable<Profile> {
                 ProfileScreen(profileState, onThemeChange, onProfileRefresh)
             }
+            // Восстановление аргументов карточки
+            // Проверяем тип и ID до создания ViewModel, привязанной к записи графа.
             composable<Details> { entry ->
                 val route = entry.toRoute<Details>()
                 val type = MediaType.entries.firstOrNull { it.routeValue == route.type }

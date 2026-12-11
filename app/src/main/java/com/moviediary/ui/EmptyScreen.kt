@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
+/** Показывает переданное сообщение для пустого содержимого или неверного маршрута. */
 @Composable
 fun EmptyScreen(message: String, modifier: Modifier = Modifier) {
     Box(

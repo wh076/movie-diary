@@ -30,6 +30,8 @@ import com.moviediary.ui.diary.isValidDate
 import com.moviediary.ui.media.LoadState
 import com.moviediary.ui.media.RefreshError
 
+// Подтверждение просмотра
+// Черновик даты привязан к ID действия и сохраняется при пересоздании интерфейса.
 @Composable
 internal fun WatchDialog(
     id: String,
@@ -67,6 +69,8 @@ internal fun WatchDialog(
     )
 }
 
+// Прогресс сезона и список серий
+// Эпизоды запрашиваются при раскрытии списка. Введённое число проверяем перед передачей в ViewModel.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SeasonDialog(
@@ -151,6 +155,7 @@ internal fun SeasonDialog(
     )
 }
 
+// Удаление из коллекции и общие элементы диалогов
 @Composable
 internal fun RemoveDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
@@ -182,6 +187,8 @@ private fun SaveFeedback(state: DetailsUiState) {
     }
 }
 
+// Проверка даты и подготовка команды
+// Длина строки задаёт точность, а проверка даты отбрасывает невозможные календарные значения.
 internal fun watchConfirmation(id: String, date: String, rewatch: Boolean): WatchConfirmation? {
     val value = date.trim()
     val precision = when (value.length) {

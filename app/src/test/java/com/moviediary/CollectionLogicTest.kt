@@ -9,6 +9,7 @@ import com.moviediary.ui.media.MediaType
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
+/** Проверяет локальную фильтрацию, порядок строк и причины пустой выдачи. */
 class CollectionLogicTest {
     private val drama = DiaryGenre("drama", "Драма")
     private val comedy = DiaryGenre("comedy", "Комедия")
@@ -20,6 +21,7 @@ class CollectionLogicTest {
     private fun names(filters: CollectionFilters) =
         collectionContent(data, filters).rows.map { it.entry.title.summary.title }
 
+    // Условия поиска и фильтрации
     @Test fun searchMatchesSubstringAndIgnoresCaseAndSpaces() {
         assertEquals(listOf("Бумажный дом", "Дом у озера"), names(CollectionFilters(query = "  дОМ ")))
         assertEquals(listOf("Дом у озера"), names(CollectionFilters(query = "озера")))
@@ -48,6 +50,7 @@ class CollectionLogicTest {
         assertEquals(listOf("Апрель", "Бумажный дом"), names(CollectionFilters(genreId = drama.id)))
     }
 
+    // Сортировка, совместное применение условий и пустые состояния
     @Test fun titleSortUsesRussianOrderAndRatingSortPlacesUnratedLast() {
         assertEquals(listOf("Апрель", "Бумажный дом", "Дом у озера"), names(CollectionFilters()))
         assertEquals(

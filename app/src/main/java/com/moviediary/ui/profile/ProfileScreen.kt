@@ -29,6 +29,8 @@ import com.moviediary.R
 import com.moviediary.ui.media.RefreshError
 import com.moviediary.ui.diary.DiarySection
 
+// Профиль и выбор темы
+// Экран показывает тему из состояния Activity, а изменение передаёт через обработчик.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProfileScreen(state: ProfileUiState, onThemeChange: (ThemeMode) -> Unit, onRefresh: () -> Unit) {
@@ -63,6 +65,7 @@ fun ProfileScreen(state: ProfileUiState, onThemeChange: (ThemeMode) -> Unit, onR
                     }
                 }
             }
+            // Сведения о приложении и источник данных
             DiarySection(stringResource(R.string.app_name)) {
                 Text(stringResource(R.string.profile_about))
                 Text(stringResource(R.string.profile_storage))

@@ -14,6 +14,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/** Проверяет выбор недавних просмотров, разделов коллекции и сводку за месяц. */
 class HomeLogicTest {
     private val now = GregorianCalendar(2026, Calendar.NOVEMBER, 30)
     private val movie = title("m")

@@ -34,16 +34,20 @@ data class HomeContent(
     val planned: List<DiaryCard>
 )
 
+/** Состояние главной включает сводку дневника, индикатор обновления и возможную ошибку. */
 data class HomeUiState(
     val content: LoadState<HomeContent> = LoadState.Unavailable,
     val refreshing: Boolean = false,
     val failure: MediaFailure? = null
 )
 
+/** Строит главную из снимка дневника и текущего месяца. */
 class HomeViewModel(repository: DiaryRepository?) : ViewModel() {
     private val diary = DiaryFeed(repository, viewModelScope)
     private val currentMonth = MutableStateFlow(Calendar.getInstance())
 
+    // Поток состояния главной
+    // Пересчитываем сводку при изменении базы или даты и храним последнюю версию в StateFlow.
     val uiState = combine(diary.state, currentMonth) { feed, now ->
         HomeUiState(when (val content = feed.content) {
             is LoadState.Ready -> LoadState.Ready(homeContent(content.value, now))
@@ -53,6 +57,8 @@ class HomeViewModel(repository: DiaryRepository?) : ViewModel() {
         }, feed.refreshing, feed.failure)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, HomeUiState())
 
+    // Возврат на экран и обновление
+    // При возобновлении экрана берём дату заново, чтобы учесть смену месяца.
     fun onResume() {
         currentMonth.value = Calendar.getInstance()
     }
@@ -65,6 +71,8 @@ class HomeViewModel(repository: DiaryRepository?) : ViewModel() {
     fun retry() = diary.reload()
 }
 
+// Подготовка разделов главной
+// Из коллекции выбираем планы и сериалы в процессе, из истории берём недавнее и сводку за месяц.
 internal fun homeContent(snapshot: DiarySnapshot, now: Calendar): HomeContent {
     val year = now.get(Calendar.YEAR)
     val month = (now.get(Calendar.MONTH) + 1).toString().padStart(2, '0')

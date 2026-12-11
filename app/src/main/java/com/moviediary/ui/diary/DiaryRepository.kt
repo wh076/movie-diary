@@ -10,6 +10,7 @@ import com.moviediary.ui.media.MediaSummary
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 
+/** Общий контракт для каталога, карточки, личных изменений и наблюдения за дневником. */
 interface DiaryRepository : CatalogSource, DetailsSource, PersonalDetailsActions {
     // Каждый подписчик получает текущий снимок и последующие обновления.
     fun observeDiary(): Flow<DiarySnapshot>
@@ -44,6 +45,7 @@ data class DiarySeason(val number: Int, val episodeCount: Int?, val watchedCount
 
 enum class DatePrecision { DAY, MONTH, YEAR, UNKNOWN }
 
+/** Подтверждённое в диалоге действие с ID для безопасного повтора записи. */
 data class WatchConfirmation(
     val id: String,
     val watchedAt: String?,
